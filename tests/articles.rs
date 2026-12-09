@@ -1,0 +1,124 @@
+//! The dashboard's "建立文章" modal: `Dashboard::store` validates, then creates an article with
+//! the files the user uploaded through FileDrop.
+
+use app::cg::Dashboard;
+use app::models::{Article, Permission, User};
+use cg_component::file_drop::StoredFile;
+use cg_component::runtime::linker::{Args, LinkerComponent, LinkerContext};
+use laravel::model::create;
+use laravel::testing::prelude::*;
+use serde_json::{Value, json};
+
+async fn user(email: &str) -> laravel::Result<User> {
+    create!(User {
+        name: "Taylor",
+        email: email,
+        password: "secret"
+    })
+    .await
+}
+
+async fn upload(owner: &User, name: &str) -> laravel::Result<StoredFile> {
+    create!(StoredFile {
+        r#type: "image",
+        disk: "public",
+        path: format!("filedrop/{name}"),
+        filename: name,
+        extension: "png",
+        store_name: name,
+        original_name: name,
+        size: "10",
+        mime_type: "image/png",
+        user_id: owner.id,
+    })
+    .await
+}
+
+async fn store(owner: &User, args: Value) -> laravel::Result<Value> {
+    let context = LinkerContext {
+        user: owner.id.to_string(),
+        alias: Dashboard::ALIAS,
+        instance: None,
+        referer: Some("/dashboard/home".into()),
+        locale: None,
+    };
+    let Value::Object(args) = args else { panic!("args must be an object") };
+    let args: Args = args;
+    Ok(Value::Object(Dashboard.call(&context, "store", args).await?.to_json()))
+}
+
+#[laravel::test]
+async fn the_modal_creates_an_article_with_the_uploaded_files(_app: Application) -> laravel::Result<()> {
+    let owner = user("taylor@laravel.com").await?;
+    let first = upload(&owner, "a.png").await?;
+    let second = upload(&owner, "b.png").await?;
+
+    let reply = store(
+        &owner,
+        json!({
+            "body": "第一篇文章",
+            "permission": "limited_access",
+            "attachments": [first.id.to_string(), second.id.to_string()],
+        }),
+    )
+    .await?;
+
+    assert_eq!(reply["ok"], true, "{reply}");
+    let article = Article::query().first().await?.expect("an article");
+    assert_eq!(article.user_id, owner.id);
+    assert_eq!(article.body, "第一篇文章");
+    assert_eq!(article.permission, Permission::LimitedAccess);
+    assert!(article.is_published);
+    let files: Vec<i64> = article.files().get().await?.iter().map(|file| file.id).collect();
+    assert_eq!(files, [first.id, second.id]);
+    Ok(())
+}
+
+#[laravel::test]
+async fn invalid_fields_come_back_as_field_errors(_app: Application) -> laravel::Result<()> {
+    let owner = user("taylor@laravel.com").await?;
+
+    let reply = store(&owner, json!({ "body": "嗨", "permission": "everyone" })).await?;
+
+    assert_eq!(reply["ok"], false, "{reply}");
+    assert_eq!(reply["errors"]["body"][0], "文章內容至少要 3 個字。");
+    assert_eq!(reply["errors"]["permission"][0], "請選擇有效的權限。");
+    assert_eq!(reply["errors"]["attachments"][0], "請先上傳至少一個檔案。");
+    assert_eq!(Article::query().count().await?, 0);
+    Ok(())
+}
+
+#[laravel::test]
+async fn files_of_another_user_are_refused(_app: Application) -> laravel::Result<()> {
+    let owner = user("taylor@laravel.com").await?;
+    let stranger = user("jess@laravel.com").await?;
+    let theirs = upload(&stranger, "theirs.png").await?;
+
+    let reply = store(
+        &owner,
+        json!({ "body": "借別人的檔案", "permission": "public", "attachments": [theirs.id.to_string()] }),
+    )
+    .await?;
+
+    assert_eq!(reply["ok"], false, "{reply}");
+    assert!(reply["errors"]["attachments"].is_array(), "{reply}");
+    assert_eq!(Article::query().count().await?, 0);
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_dashboard_puts_the_modal_inside_the_upload_form(app: Application) -> laravel::Result<()> {
+    let owner = user("taylor@laravel.com").await?;
+
+    let page = app.get("/dashboard").acting_as(&owner).await;
+    page.assert_ok()
+        .assert_see_html(r#"data-linker="dashboard""#)
+        .assert_see_html(r#"<div id="article-files"><div class="cg-filedrop"#);
+
+    let html = page.text();
+    let form = html.find(r#"id="create-article""#).expect("the article form");
+    let modal = html.find(r#"data-modal="createFileForm""#).expect("the modal");
+    let form_end = form + html[form..].find("</form>").expect("form closes");
+    assert!(form < modal && modal < form_end, "the modal must sit inside the form");
+    Ok(())
+}

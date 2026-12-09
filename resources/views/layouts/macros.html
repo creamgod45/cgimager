@@ -1,0 +1,19 @@
+{% macro menu_link(item) -%}
+    {{ cg_link(item.name, item.url, variant="ghost", color="neutral", attrs={"aria-current": "page"} if item.is_active else {}) }}
+{%- endmacro %}
+
+{% macro menu_entry(item) -%}
+    {%- if item.children -%}
+        {%- set ns = namespace(links=[menu_link(item)]) -%}
+        {%- for child in item.children -%}
+            {%- set ns.links = ns.links + [menu_entry(child)] -%}
+        {%- endfor -%}
+        {{ cg_dropdown_menu(item.name, items=ns.links | list, variant="ghost", color="neutral") }}
+    {%- else -%}
+        {{ menu_link(item) }}
+    {%- endif -%}
+{%- endmacro %}
+
+{% macro menu_component(items) -%}
+    {%- for item in items %}{{ menu_entry(item) }}{% endfor -%}
+{%- endmacro %}

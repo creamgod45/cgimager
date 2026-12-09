@@ -1,0 +1,29 @@
+{% extends "layouts.site" %}
+
+{% block title %}{{ app_name }}{% endblock %}
+
+{% block content %}
+    {% from "layouts.macros" import menu_component %}
+    <main class="mx-auto flex min-h-screen max-w-3xl flex-col items-center justify-center gap-4 px-6 text-center">
+        <h1 class="text-2xl font-semibold">{{ app_name }}</h1>
+        <p class="text-sm text-slate-500">Laravel for Rust v{{ laravel_version }}</p>
+        {{ session("message") }}
+        <div class="flex items-center justify-center gap-4">
+            <a
+                href="https://laravel.com/rust/docs"
+                target="_blank"
+                class="text-sm font-medium underline decoration-slate-400/40 underline-offset-4 hover:decoration-slate-400"
+            >Documentation</a>
+            <a
+                href="https://creamgod45.github.io/CGWebFrameworkRust-starter"
+                target="_blank"
+                class="text-sm font-medium underline decoration-slate-400/40 underline-offset-4 hover:decoration-slate-400"
+            >CGWebFrameworkRust</a>
+        </div>
+        <div>
+            <nav aria-label="主選單" class="flex items-center justify-center gap-4 bg-amber-300 rounded-2xl px-4 py-1">
+                {{ menu_component(menu) }}
+            </nav>
+        </div>
+    </main>
+{% endblock %}
