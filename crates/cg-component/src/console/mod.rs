@@ -7,6 +7,7 @@ mod make_component;
 mod make_file_drop;
 mod make_linker;
 mod make_linker_action;
+mod view_cache;
 pub(crate) mod writer;
 
 use std::path::Path;

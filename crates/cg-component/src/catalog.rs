@@ -1120,7 +1120,8 @@ pub fn audit(base_path: &Path) -> AuditReport {
 
             if let Some(jinja) = &jinja_source {
                 let fn_decl = format!("add_function(\"{}\"", def.template_fn);
-                if !jinja.contains(&fn_decl) {
+                let cached_decl = format!("cache(environment, \"{}\"", def.template_fn);
+                if !jinja.contains(&fn_decl) && !jinja.contains(&cached_decl) {
                     warnings.push(format!(
                         "Catalog [{}] 尚未在 crates/cg-component/src/jinja.rs 註冊樣板函式 `{}`。",
                         def.id, def.template_fn

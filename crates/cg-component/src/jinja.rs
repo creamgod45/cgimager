@@ -30,26 +30,32 @@ pub fn register(views: &mut ViewConfig) {
 }
 
 /// Adds the component functions to a bare MiniJinja environment.
+///
+/// Functions whose markup depends only on their arguments go through the
+/// [component view cache](crate::view_cache); fields (old input and errors), random ids and
+/// request helpers are registered as they are.
 pub fn add_functions(environment: &mut Environment<'static>) {
+    use crate::view_cache::add_cached as cache;
+
     // Runtime helpers
     environment.add_function("cg_head", head);
     environment.add_function("cg_html_attrs", html_attrs);
     environment.add_function("cg_render_object", render_object);
 
     // Primitive
-    environment.add_function("cg_badge", badge);
-    environment.add_function("cg_heading", heading);
-    environment.add_function("cg_icon", icon);
-    environment.add_function("cg_image", image);
-    environment.add_function("cg_label", label);
-    environment.add_function("cg_separator", separator);
-    environment.add_function("cg_stack", stack);
+    cache(environment, "cg_badge", badge);
+    cache(environment, "cg_heading", heading);
+    cache(environment, "cg_icon", icon);
+    cache(environment, "cg_image", image);
+    cache(environment, "cg_label", label);
+    cache(environment, "cg_separator", separator);
+    cache(environment, "cg_stack", stack);
 
     // Action
-    environment.add_function("cg_button", button);
-    environment.add_function("cg_button_group", button_group);
-    environment.add_function("cg_dropdown_menu", dropdown_menu);
-    environment.add_function("cg_link", link);
+    cache(environment, "cg_button", button);
+    cache(environment, "cg_button_group", button_group);
+    cache(environment, "cg_dropdown_menu", dropdown_menu);
+    cache(environment, "cg_link", link);
 
     // Field
     environment.add_function("cg_checkbox", checkbox);
@@ -71,57 +77,57 @@ pub fn add_functions(environment: &mut Environment<'static>) {
     environment.add_function("cg_toggle", toggle);
 
     // Data
-    environment.add_function("cg_accordion", accordion);
-    environment.add_function("cg_chart", chart);
-    environment.add_function("cg_item_list", item_list);
-    environment.add_function("cg_table", table);
-    environment.add_function("cg_tabs", tabs);
-    environment.add_function("cg_tree_view", tree_view);
+    cache(environment, "cg_accordion", accordion);
+    cache(environment, "cg_chart", chart);
+    cache(environment, "cg_item_list", item_list);
+    cache(environment, "cg_table", table);
+    cache(environment, "cg_tabs", tabs);
+    cache(environment, "cg_tree_view", tree_view);
 
     // Feedback
-    environment.add_function("cg_alert", alert);
-    environment.add_function("cg_callout", callout);
+    cache(environment, "cg_alert", alert);
+    cache(environment, "cg_callout", callout);
     environment.add_function("cg_toast", toast);
 
     // Navigation
-    environment.add_function("cg_breadcrumbs", breadcrumbs);
-    environment.add_function("cg_navigation", navigation);
-    environment.add_function("cg_pagination", pagination);
+    cache(environment, "cg_breadcrumbs", breadcrumbs);
+    cache(environment, "cg_navigation", navigation);
+    cache(environment, "cg_pagination", pagination);
 
     // Status
-    environment.add_function("cg_progress_bar", progress_bar);
-    environment.add_function("cg_progress_indicator", progress_indicator);
-    environment.add_function("cg_skeleton", skeleton);
-    environment.add_function("cg_spinner", spinner);
-    environment.add_function("cg_stepper", stepper);
+    cache(environment, "cg_progress_bar", progress_bar);
+    cache(environment, "cg_progress_indicator", progress_indicator);
+    cache(environment, "cg_skeleton", skeleton);
+    cache(environment, "cg_spinner", spinner);
+    cache(environment, "cg_stepper", stepper);
 
     // Content
-    environment.add_function("cg_avatar", avatar);
-    environment.add_function("cg_card", card);
-    environment.add_function("cg_carousel", carousel);
-    environment.add_function("cg_file", file);
-    environment.add_function("cg_quote", quote);
-    environment.add_function("cg_sound", sound);
-    environment.add_function("cg_video", video);
+    cache(environment, "cg_avatar", avatar);
+    cache(environment, "cg_card", card);
+    cache(environment, "cg_carousel", carousel);
+    cache(environment, "cg_file", file);
+    cache(environment, "cg_quote", quote);
+    cache(environment, "cg_sound", sound);
+    cache(environment, "cg_video", video);
 
     // Overlay
-    environment.add_function("cg_drawer", drawer);
-    environment.add_function("cg_modal", modal);
+    cache(environment, "cg_drawer", drawer);
+    cache(environment, "cg_modal", modal);
     environment.add_function("cg_popover", popover);
     environment.add_function("cg_tooltip", tooltip);
 
     // Structure
-    environment.add_function("cg_cluster", cluster);
-    environment.add_function("cg_field_set", field_set);
-    environment.add_function("cg_footer", footer);
-    environment.add_function("cg_header", header);
-    environment.add_function("cg_hero", hero);
-    environment.add_function("cg_page", page);
-    environment.add_function("cg_schema", schema);
+    cache(environment, "cg_cluster", cluster);
+    cache(environment, "cg_field_set", field_set);
+    cache(environment, "cg_footer", footer);
+    cache(environment, "cg_header", header);
+    cache(environment, "cg_hero", hero);
+    cache(environment, "cg_page", page);
+    cache(environment, "cg_schema", schema);
 
     // Accessibility
-    environment.add_function("cg_skip_link", skip_link);
-    environment.add_function("cg_visually_hidden", visually_hidden);
+    cache(environment, "cg_skip_link", skip_link);
+    cache(environment, "cg_visually_hidden", visually_hidden);
 }
 
 /// `cg_head()`: the CSRF, render-token and endpoint meta tags that

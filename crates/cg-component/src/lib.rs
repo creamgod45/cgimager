@@ -91,6 +91,7 @@ mod toggle;
 mod tooltip;
 mod tree_view;
 mod video;
+pub mod view_cache;
 mod visually_hidden;
 // make:component:mod
 

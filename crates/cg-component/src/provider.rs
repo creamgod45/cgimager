@@ -5,7 +5,7 @@
 //! - Web middleware (`cg_component::runtime::share_head`, `cg_component::share_form_state`, which
 //!   lets form fields show the previous request's validation errors and old input)
 //! - Package CLI commands (`linker:list`, `make:linker`, `make:linker-action`, `component:list`,
-//!   `component:lint`, `make:component`, `filedrop:prune`, scheduled hourly)
+//!   `component:lint`, `make:component`, `filedrop:prune`, scheduled hourly, `view:cache`, `view:clear`)
 //! - The `file` table FileDrop records uploads in, and the `FILEDROP_*` settings
 
 use laravel::config::{Config, Env};
