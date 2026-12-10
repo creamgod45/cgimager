@@ -329,6 +329,53 @@ fn write_item_body(html: &mut String, item: &NavigationItem) {
 
 impl Component for Navigation {
     fn write_html(&self, html: &mut String) {
+        let start = html.len();
+        self.write_layers(html);
+        crate::slots::apply(self, html, start);
+    }
+
+    fn slot_error(&self) -> Option<String> {
+        crate::slots::unknown(self)
+    }
+}
+
+impl crate::Slotted for Navigation {
+    const NAME: &'static str = "Navigation";
+    const ROOT: &'static str = "cg-navigation";
+    const SLOTS: &'static [crate::Slot] = &[
+        ("list", "cg-navigation__list"),
+        ("item", "cg-navigation__item"),
+        ("link", "cg-navigation__link"),
+        ("branch", "cg-navigation__branch"),
+        ("summary", "cg-navigation__summary"),
+        ("indicator", "cg-navigation__indicator"),
+        ("text", "cg-navigation__text"),
+        ("label", "cg-navigation__label"),
+        ("description", "cg-navigation__description"),
+        ("badge", "cg-navigation__badge"),
+    ];
+
+    fn slot_attributes(&self) -> &crate::Attributes {
+        &self.attributes
+    }
+
+    fn slot_attributes_mut(&mut self) -> &mut crate::Attributes {
+        &mut self.attributes
+    }
+}
+
+impl Navigation {
+    /// Appends classes (usually Tailwind utilities) to one inner layer; `Self::SLOTS` lists them.
+    ///
+    /// # Panics
+    ///
+    /// Panics when `slot` isn't one of this component's slots.
+    #[must_use]
+    pub fn slot_class(self, slot: &str, classes: &str) -> Self {
+        crate::Slotted::slot_class(self, slot, classes)
+    }
+
+    fn write_layers(&self, html: &mut String) {
         let mut seen = HashSet::new();
         let mut current_count = 0;
         validate_tree(&self.items, &mut seen, &mut current_count);

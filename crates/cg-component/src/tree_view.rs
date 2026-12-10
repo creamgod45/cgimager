@@ -400,6 +400,51 @@ fn write_branch(
 
 impl Component for TreeView {
     fn write_html(&self, html: &mut String) {
+        let start = html.len();
+        self.write_layers(html);
+        crate::slots::apply(self, html, start);
+    }
+
+    fn slot_error(&self) -> Option<String> {
+        crate::slots::unknown(self)
+    }
+}
+
+impl crate::Slotted for TreeView {
+    const NAME: &'static str = "TreeView";
+    const ROOT: &'static str = "cg-tree-shell";
+    const SLOTS: &'static [crate::Slot] = &[
+        ("tree", "cg-tree"),
+        ("group", "cg-tree__group"),
+        ("item", "cg-tree__item"),
+        ("row", "cg-tree__row"),
+        ("toggle", "cg-tree__toggle"),
+        ("spacer", "cg-tree__spacer"),
+        ("label", "cg-tree__label"),
+        ("description", "cg-tree__description"),
+    ];
+
+    fn slot_attributes(&self) -> &crate::Attributes {
+        &self.attributes
+    }
+
+    fn slot_attributes_mut(&mut self) -> &mut crate::Attributes {
+        &mut self.attributes
+    }
+}
+
+impl TreeView {
+    /// Appends classes (usually Tailwind utilities) to one inner layer; `Self::SLOTS` lists them.
+    ///
+    /// # Panics
+    ///
+    /// Panics when `slot` isn't one of this component's slots.
+    #[must_use]
+    pub fn slot_class(self, slot: &str, classes: &str) -> Self {
+        crate::Slotted::slot_class(self, slot, classes)
+    }
+
+    fn write_layers(&self, html: &mut String) {
         let mut known = HashMap::new();
         let mut default_selected = Vec::new();
         let mut default_expanded = Vec::new();

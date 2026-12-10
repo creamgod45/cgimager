@@ -96,6 +96,42 @@ impl Spinner {
 
 impl Component for Spinner {
     fn write_html(&self, html: &mut String) {
+        let start = html.len();
+        self.write_layers(html);
+        crate::slots::apply(self, html, start);
+    }
+
+    fn slot_error(&self) -> Option<String> {
+        crate::slots::unknown(self)
+    }
+}
+
+impl crate::Slotted for Spinner {
+    const NAME: &'static str = "Spinner";
+    const ROOT: &'static str = "cg-spinner";
+    const SLOTS: &'static [crate::Slot] = &[("track", "cg-spinner__track"), ("arc", "cg-spinner__arc")];
+
+    fn slot_attributes(&self) -> &crate::Attributes {
+        &self.attributes
+    }
+
+    fn slot_attributes_mut(&mut self) -> &mut crate::Attributes {
+        &mut self.attributes
+    }
+}
+
+impl Spinner {
+    /// Appends classes (usually Tailwind utilities) to one inner layer; `Self::SLOTS` lists them.
+    ///
+    /// # Panics
+    ///
+    /// Panics when `slot` isn't one of this component's slots.
+    #[must_use]
+    pub fn slot_class(self, slot: &str, classes: &str) -> Self {
+        crate::Slotted::slot_class(self, slot, classes)
+    }
+
+    fn write_layers(&self, html: &mut String) {
         let color_cls = format!("cg-spinner--{}", self.color);
         let size_cls = format!("cg-spinner--{}", self.size);
         let _ = write!(

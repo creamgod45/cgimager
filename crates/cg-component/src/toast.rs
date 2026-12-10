@@ -140,6 +140,49 @@ impl Toast {
 
 impl Component for Toast {
     fn write_html(&self, html: &mut String) {
+        let start = html.len();
+        self.write_layers(html);
+        crate::slots::apply(self, html, start);
+    }
+
+    fn slot_error(&self) -> Option<String> {
+        crate::slots::unknown(self)
+    }
+}
+
+impl crate::Slotted for Toast {
+    const NAME: &'static str = "Toast";
+    const ROOT: &'static str = "cg-note";
+    const SLOTS: &'static [crate::Slot] = &[
+        ("icon", "cg-note-icon"),
+        ("body", "cg-note-body"),
+        ("title", "cg-note-title"),
+        ("message", "cg-note-message"),
+        ("actions", "cg-note-actions"),
+        ("close", "cg-note-close"),
+    ];
+
+    fn slot_attributes(&self) -> &crate::Attributes {
+        &self.inner.attributes
+    }
+
+    fn slot_attributes_mut(&mut self) -> &mut crate::Attributes {
+        &mut self.inner.attributes
+    }
+}
+
+impl Toast {
+    /// Appends classes (usually Tailwind utilities) to one inner layer; `Self::SLOTS` lists them.
+    ///
+    /// # Panics
+    ///
+    /// Panics when `slot` isn't one of this component's slots.
+    #[must_use]
+    pub fn slot_class(self, slot: &str, classes: &str) -> Self {
+        crate::Slotted::slot_class(self, slot, classes)
+    }
+
+    fn write_layers(&self, html: &mut String) {
         let type_cls = format!("cg-note--{}", self.inner.feedback_type.as_str());
         let _ = write!(
             html,

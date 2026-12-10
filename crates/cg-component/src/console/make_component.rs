@@ -257,15 +257,48 @@ impl {struct_name} {{
 
 impl Component for {struct_name} {{
     fn write_html(&self, html: &mut String) {{
+        let start = html.len();
         let defaults = ["cg-{id}"];
         let mut attrs = self.attributes.clone();
         attrs.set("data-component", "{id}");
 
         html.push_str("<div");
         html.push_str(&attrs.render(&defaults));
-        html.push('>');
+        html.push_str("><div class=\"cg-{id}__content\">");
         self.content.write_html(html);
-        html.push_str("</div>");
+        html.push_str("</div></div>");
+        crate::slots::apply(self, html, start);
+    }}
+
+    fn slot_error(&self) -> Option<String> {{
+        crate::slots::unknown(self)
+    }}
+}}
+
+// Inner layers that take extra classes: `.slot_class("content", "p-4")`.
+impl crate::Slotted for {struct_name} {{
+    const NAME: &'static str = "{struct_name}";
+    const ROOT: &'static str = "cg-{id}";
+    const SLOTS: &'static [crate::Slot] = &[("content", "cg-{id}__content")];
+
+    fn slot_attributes(&self) -> &Attributes {{
+        &self.attributes
+    }}
+
+    fn slot_attributes_mut(&mut self) -> &mut Attributes {{
+        &mut self.attributes
+    }}
+}}
+
+impl {struct_name} {{
+    /// Appends classes (usually Tailwind utilities) to one inner layer; `Self::SLOTS` lists them.
+    ///
+    /// # Panics
+    ///
+    /// Panics when `slot` isn't one of this component's slots.
+    #[must_use]
+    pub fn slot_class(self, slot: &str, classes: &str) -> Self {{
+        crate::Slotted::slot_class(self, slot, classes)
     }}
 }}
 
@@ -278,6 +311,12 @@ mod tests {{
         let rendered = {struct_name}::new("Hello").render();
         assert!(rendered.as_str().contains("cg-{id}"));
         assert!(rendered.as_str().contains("data-component=\"{id}\""));
+    }}
+
+    #[test]
+    fn slot_classes_reach_the_content() {{
+        let rendered = {struct_name}::new("Hello").slot_class("content", "p-4").render();
+        assert!(rendered.as_str().contains("<div class=\"cg-{id}__content p-4\">Hello</div>"));
     }}
 }}
 "#

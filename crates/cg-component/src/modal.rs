@@ -240,6 +240,52 @@ impl Modal {
 
 impl Component for Modal {
     fn write_html(&self, html: &mut String) {
+        let start = html.len();
+        self.write_layers(html);
+        crate::slots::apply(self, html, start);
+    }
+
+    fn slot_error(&self) -> Option<String> {
+        crate::slots::unknown(self)
+    }
+}
+
+impl crate::Slotted for Modal {
+    const NAME: &'static str = "Modal";
+    const ROOT: &'static str = "cg-modal";
+    const SLOTS: &'static [crate::Slot] = &[
+        ("backdrop", "cg-modal-backdrop"),
+        ("panel", "cg-modal-panel"),
+        ("head", "cg-modal-head"),
+        ("heading", "cg-modal-heading"),
+        ("title", "cg-modal-title"),
+        ("description", "cg-modal-description"),
+        ("close", "cg-modal-close"),
+        ("body", "cg-modal-body"),
+        ("foot", "cg-modal-foot"),
+    ];
+
+    fn slot_attributes(&self) -> &crate::Attributes {
+        &self.attributes
+    }
+
+    fn slot_attributes_mut(&mut self) -> &mut crate::Attributes {
+        &mut self.attributes
+    }
+}
+
+impl Modal {
+    /// Appends classes (usually Tailwind utilities) to one inner layer; `Self::SLOTS` lists them.
+    ///
+    /// # Panics
+    ///
+    /// Panics when `slot` isn't one of this component's slots.
+    #[must_use]
+    pub fn slot_class(self, slot: &str, classes: &str) -> Self {
+        crate::Slotted::slot_class(self, slot, classes)
+    }
+
+    fn write_layers(&self, html: &mut String) {
         self.write_modal(html, "modal");
     }
 }

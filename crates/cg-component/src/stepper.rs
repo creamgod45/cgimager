@@ -227,6 +227,52 @@ impl Stepper {
 
 impl Component for Stepper {
     fn write_html(&self, html: &mut String) {
+        let start = html.len();
+        self.write_layers(html);
+        crate::slots::apply(self, html, start);
+    }
+
+    fn slot_error(&self) -> Option<String> {
+        crate::slots::unknown(self)
+    }
+}
+
+impl crate::Slotted for Stepper {
+    const NAME: &'static str = "Stepper";
+    const ROOT: &'static str = "cg-stepper";
+    const SLOTS: &'static [crate::Slot] = &[
+        ("list", "cg-stepper__list"),
+        ("step", "cg-step"),
+        ("marker", "cg-step__marker"),
+        ("dot", "cg-step__dot"),
+        ("connector", "cg-step__connector"),
+        ("content", "cg-step__content"),
+        ("text", "cg-step__text"),
+        ("label", "cg-step__label"),
+        ("description", "cg-step__description"),
+    ];
+
+    fn slot_attributes(&self) -> &crate::Attributes {
+        &self.attributes
+    }
+
+    fn slot_attributes_mut(&mut self) -> &mut crate::Attributes {
+        &mut self.attributes
+    }
+}
+
+impl Stepper {
+    /// Appends classes (usually Tailwind utilities) to one inner layer; `Self::SLOTS` lists them.
+    ///
+    /// # Panics
+    ///
+    /// Panics when `slot` isn't one of this component's slots.
+    #[must_use]
+    pub fn slot_class(self, slot: &str, classes: &str) -> Self {
+        crate::Slotted::slot_class(self, slot, classes)
+    }
+
+    fn write_layers(&self, html: &mut String) {
         assert!(!self.steps.is_empty(), "Stepper 至少需要一個 Step。");
 
         let mut statuses: Vec<StepStatus> = self.steps.iter().map(|s| s.status).collect();

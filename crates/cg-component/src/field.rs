@@ -4,7 +4,7 @@ use std::fmt::Write;
 
 use crate::Component;
 use crate::attributes::{AttributeValue, Attributes};
-use crate::button::validate_state_key;
+use crate::button::{LinkerCall, validate_state_key};
 use crate::html::{Content, escape, is_valid_html_id, slug};
 use crate::label::Label;
 
@@ -69,6 +69,27 @@ impl FieldBase {
             panic!("{message}");
         }
         self.attributes.set("data-state-bind", key);
+    }
+
+    /// Sets a single Linker binding (`data-linker-bind`) on this field.
+    ///
+    /// # Panics
+    ///
+    /// Panics when `call` breaks PHP's `@linkerBind` rules.
+    pub fn set_linker_call(&mut self, call: LinkerCall) {
+        let value = LinkerCall::encode_bindings(&[call]).unwrap_or_else(|message| panic!("{message}"));
+        self.attributes.set("data-linker-bind", value);
+    }
+
+    /// Sets one or more Linker bindings (`data-linker-bind`, PHP `@linkerBind`) on this field.
+    ///
+    /// # Panics
+    ///
+    /// Panics when `bindings` is empty or any entry breaks PHP's `@linkerBind` rules.
+    pub fn set_linker_bind(&mut self, bindings: impl IntoIterator<Item = LinkerCall>) {
+        let calls: Vec<LinkerCall> = bindings.into_iter().collect();
+        let value = LinkerCall::encode_bindings(&calls).unwrap_or_else(|message| panic!("{message}"));
+        self.attributes.set("data-linker-bind", value);
     }
 
     #[must_use]
@@ -276,6 +297,28 @@ macro_rules! impl_field_methods {
             #[must_use]
             pub fn state(mut self, key: &str) -> Self {
                 self.field.set_state(key);
+                self
+            }
+
+            /// Calls a Linker method when this field triggers (defaults to `change` in `linker.js`).
+            ///
+            /// # Panics
+            ///
+            /// Panics when the call breaks PHP's `@linkerBind` rules.
+            #[must_use]
+            pub fn linker_call(mut self, call: impl Into<$crate::LinkerCall>) -> Self {
+                self.field.set_linker_call(call.into());
+                self
+            }
+
+            /// Binds one or more Linker calls on this field (`data-linker-bind`, PHP `@linkerBind`).
+            ///
+            /// # Panics
+            ///
+            /// Panics when the list is empty or any binding breaks PHP's `@linkerBind` rules.
+            #[must_use]
+            pub fn linker_bind(mut self, bindings: impl IntoIterator<Item = impl Into<$crate::LinkerCall>>) -> Self {
+                self.field.set_linker_bind(bindings.into_iter().map(Into::into));
                 self
             }
 

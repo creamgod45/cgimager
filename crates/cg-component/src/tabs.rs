@@ -179,6 +179,47 @@ impl Tabs {
 
 impl Component for Tabs {
     fn write_html(&self, html: &mut String) {
+        let start = html.len();
+        self.write_layers(html);
+        crate::slots::apply(self, html, start);
+    }
+
+    fn slot_error(&self) -> Option<String> {
+        crate::slots::unknown(self)
+    }
+}
+
+impl crate::Slotted for Tabs {
+    const NAME: &'static str = "Tabs";
+    const ROOT: &'static str = "cg-tabs";
+    const SLOTS: &'static [crate::Slot] = &[
+        ("list", "cg-tabs__list"),
+        ("tab", "cg-tabs__tab"),
+        ("panels", "cg-tabs__panels"),
+        ("panel", "cg-tabs__panel"),
+    ];
+
+    fn slot_attributes(&self) -> &crate::Attributes {
+        &self.attributes
+    }
+
+    fn slot_attributes_mut(&mut self) -> &mut crate::Attributes {
+        &mut self.attributes
+    }
+}
+
+impl Tabs {
+    /// Appends classes (usually Tailwind utilities) to one inner layer; `Self::SLOTS` lists them.
+    ///
+    /// # Panics
+    ///
+    /// Panics when `slot` isn't one of this component's slots.
+    #[must_use]
+    pub fn slot_class(self, slot: &str, classes: &str) -> Self {
+        crate::Slotted::slot_class(self, slot, classes)
+    }
+
+    fn write_layers(&self, html: &mut String) {
         let active = self
             .active_tab
             .as_deref()

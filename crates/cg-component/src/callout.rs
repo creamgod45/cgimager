@@ -108,6 +108,49 @@ impl Callout {
 
 impl Component for Callout {
     fn write_html(&self, html: &mut String) {
+        let start = html.len();
+        self.write_layers(html);
+        crate::slots::apply(self, html, start);
+    }
+
+    fn slot_error(&self) -> Option<String> {
+        crate::slots::unknown(self)
+    }
+}
+
+impl crate::Slotted for Callout {
+    const NAME: &'static str = "Callout";
+    const ROOT: &'static str = "cg-feedback";
+    const SLOTS: &'static [crate::Slot] = &[
+        ("icon", "cg-feedback__icon"),
+        ("body", "cg-feedback__body"),
+        ("title", "cg-feedback__title"),
+        ("message", "cg-feedback__message"),
+        ("actions", "cg-feedback__actions"),
+        ("close", "cg-feedback__close"),
+    ];
+
+    fn slot_attributes(&self) -> &crate::Attributes {
+        crate::Slotted::slot_attributes(&self.0)
+    }
+
+    fn slot_attributes_mut(&mut self) -> &mut crate::Attributes {
+        crate::Slotted::slot_attributes_mut(&mut self.0)
+    }
+}
+
+impl Callout {
+    /// Appends classes (usually Tailwind utilities) to one inner layer; `Self::SLOTS` lists them.
+    ///
+    /// # Panics
+    ///
+    /// Panics when `slot` isn't one of this component's slots.
+    #[must_use]
+    pub fn slot_class(self, slot: &str, classes: &str) -> Self {
+        crate::Slotted::slot_class(self, slot, classes)
+    }
+
+    fn write_layers(&self, html: &mut String) {
         self.0.write_feedback(html, "aside", "callout");
     }
 }

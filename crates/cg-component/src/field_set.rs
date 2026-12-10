@@ -100,6 +100,46 @@ impl FieldSet {
 
 impl Component for FieldSet {
     fn write_html(&self, html: &mut String) {
+        let start = html.len();
+        self.write_layers(html);
+        crate::slots::apply(self, html, start);
+    }
+
+    fn slot_error(&self) -> Option<String> {
+        crate::slots::unknown(self)
+    }
+}
+
+impl crate::Slotted for FieldSet {
+    const NAME: &'static str = "FieldSet";
+    const ROOT: &'static str = "cg-fieldset";
+    const SLOTS: &'static [crate::Slot] = &[
+        ("legend", "cg-fieldset__legend"),
+        ("description", "cg-fieldset__description"),
+        ("content", "cg-fieldset__content"),
+    ];
+
+    fn slot_attributes(&self) -> &crate::Attributes {
+        &self.attributes
+    }
+
+    fn slot_attributes_mut(&mut self) -> &mut crate::Attributes {
+        &mut self.attributes
+    }
+}
+
+impl FieldSet {
+    /// Appends classes (usually Tailwind utilities) to one inner layer; `Self::SLOTS` lists them.
+    ///
+    /// # Panics
+    ///
+    /// Panics when `slot` isn't one of this component's slots.
+    #[must_use]
+    pub fn slot_class(self, slot: &str, classes: &str) -> Self {
+        crate::Slotted::slot_class(self, slot, classes)
+    }
+
+    fn write_layers(&self, html: &mut String) {
         if let Some(text) = self.legend.as_text() {
             assert!(!text.trim().is_empty(), "FieldSet legend 不可為空。");
         }

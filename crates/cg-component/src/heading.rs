@@ -93,6 +93,45 @@ impl Heading {
 
 impl Component for Heading {
     fn write_html(&self, html: &mut String) {
+        let start = html.len();
+        self.write_layers(html);
+        crate::slots::apply(self, html, start);
+    }
+
+    fn slot_error(&self) -> Option<String> {
+        crate::slots::unknown(self)
+    }
+}
+
+impl crate::Slotted for Heading {
+    const NAME: &'static str = "Heading";
+    const ROOT: &'static str = "cg-heading";
+    const SLOTS: &'static [crate::Slot] = &[
+        ("group", "cg-heading-group"),
+        ("description", "cg-heading__description"),
+    ];
+
+    fn slot_attributes(&self) -> &crate::Attributes {
+        &self.attributes
+    }
+
+    fn slot_attributes_mut(&mut self) -> &mut crate::Attributes {
+        &mut self.attributes
+    }
+}
+
+impl Heading {
+    /// Appends classes (usually Tailwind utilities) to one inner layer; `Self::SLOTS` lists them.
+    ///
+    /// # Panics
+    ///
+    /// Panics when `slot` isn't one of this component's slots.
+    #[must_use]
+    pub fn slot_class(self, slot: &str, classes: &str) -> Self {
+        crate::Slotted::slot_class(self, slot, classes)
+    }
+
+    fn write_layers(&self, html: &mut String) {
         let size_class = format!("cg-heading--{}", self.resolved_size());
         html.push_str("<header class=\"cg-heading-group\" data-component=\"heading-group\">");
         let _ = write!(

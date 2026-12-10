@@ -169,6 +169,42 @@ impl Schema {
 
 impl Component for Schema {
     fn write_html(&self, html: &mut String) {
+        let start = html.len();
+        self.write_layers(html);
+        crate::slots::apply(self, html, start);
+    }
+
+    fn slot_error(&self) -> Option<String> {
+        crate::slots::unknown(self)
+    }
+}
+
+impl crate::Slotted for Schema {
+    const NAME: &'static str = "Schema";
+    const ROOT: &'static str = "cg-schema";
+    const SLOTS: &'static [crate::Slot] = &[];
+
+    fn slot_attributes(&self) -> &crate::Attributes {
+        &self.attributes
+    }
+
+    fn slot_attributes_mut(&mut self) -> &mut crate::Attributes {
+        &mut self.attributes
+    }
+}
+
+impl Schema {
+    /// Appends classes (usually Tailwind utilities) to one inner layer; `Self::SLOTS` lists them.
+    ///
+    /// # Panics
+    ///
+    /// Panics when `slot` isn't one of this component's slots.
+    #[must_use]
+    pub fn slot_class(self, slot: &str, classes: &str) -> Self {
+        crate::Slotted::slot_class(self, slot, classes)
+    }
+
+    fn write_layers(&self, html: &mut String) {
         if self.kind == "form" {
             html.push_str("<form");
             html.push_str(&self.attributes.render_except(
@@ -291,6 +327,46 @@ impl Page {
 
 impl Component for Page {
     fn write_html(&self, html: &mut String) {
+        let start = html.len();
+        self.write_layers(html);
+        crate::slots::apply(self, html, start);
+    }
+
+    fn slot_error(&self) -> Option<String> {
+        crate::slots::unknown(self)
+    }
+}
+
+impl crate::Slotted for Page {
+    const NAME: &'static str = "Page";
+    const ROOT: &'static str = "cg-page";
+    const SLOTS: &'static [crate::Slot] = &[
+        ("header", "cg-page__header"),
+        ("title", "cg-page__title"),
+        ("schemas", "cg-page__schemas"),
+    ];
+
+    fn slot_attributes(&self) -> &crate::Attributes {
+        &self.attributes
+    }
+
+    fn slot_attributes_mut(&mut self) -> &mut crate::Attributes {
+        &mut self.attributes
+    }
+}
+
+impl Page {
+    /// Appends classes (usually Tailwind utilities) to one inner layer; `Self::SLOTS` lists them.
+    ///
+    /// # Panics
+    ///
+    /// Panics when `slot` isn't one of this component's slots.
+    #[must_use]
+    pub fn slot_class(self, slot: &str, classes: &str) -> Self {
+        crate::Slotted::slot_class(self, slot, classes)
+    }
+
+    fn write_layers(&self, html: &mut String) {
         html.push_str("<main");
         html.push_str(&self.attributes.render(&["cg-page"]));
         let _ = write!(
@@ -385,10 +461,51 @@ impl Cluster {
 }
 
 impl Component for Cluster {
+    fn write_html(&self, html: &mut String) {
+        let start = html.len();
+        self.write_layers(html);
+        crate::slots::apply(self, html, start);
+    }
+
+    fn slot_error(&self) -> Option<String> {
+        crate::slots::unknown(self)
+    }
+}
+
+impl crate::Slotted for Cluster {
+    const NAME: &'static str = "Cluster";
+    const ROOT: &'static str = "cg-cluster";
+    const SLOTS: &'static [crate::Slot] = &[
+        ("header", "cg-cluster__header"),
+        ("title", "cg-cluster__title"),
+        ("navigation", "cg-cluster__navigation"),
+        ("page", "cg-cluster__page"),
+    ];
+
+    fn slot_attributes(&self) -> &crate::Attributes {
+        &self.attributes
+    }
+
+    fn slot_attributes_mut(&mut self) -> &mut crate::Attributes {
+        &mut self.attributes
+    }
+}
+
+impl Cluster {
+    /// Appends classes (usually Tailwind utilities) to one inner layer; `Self::SLOTS` lists them.
+    ///
+    /// # Panics
+    ///
+    /// Panics when `slot` isn't one of this component's slots.
+    #[must_use]
+    pub fn slot_class(self, slot: &str, classes: &str) -> Self {
+        crate::Slotted::slot_class(self, slot, classes)
+    }
+
     /// # Panics
     ///
     /// Panics when the active page doesn't exist.
-    fn write_html(&self, html: &mut String) {
+    fn write_layers(&self, html: &mut String) {
         let active = self.resolved_active();
         let label = escape(&self.label);
         html.push_str("<section");

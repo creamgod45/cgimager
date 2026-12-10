@@ -69,6 +69,53 @@ impl SearchInput {
 
 impl Component for SearchInput {
     fn write_html(&self, html: &mut String) {
+        let start = html.len();
+        self.write_layers(html);
+        crate::slots::apply(self, html, start);
+    }
+
+    fn slot_error(&self) -> Option<String> {
+        crate::slots::unknown(self)
+    }
+}
+
+impl crate::Slotted for SearchInput {
+    const NAME: &'static str = "SearchInput";
+    const ROOT: &'static str = "";
+    const SLOTS: &'static [crate::Slot] = &[
+        ("field", "cg-field"),
+        ("label", "cg-field__label"),
+        ("required", "cg-field__required"),
+        ("control", "cg-field__control"),
+        ("help", "cg-field__help"),
+        ("error", "cg-field__error"),
+        ("field", "cg-search-input__field"),
+        ("icon", "cg-search-input__icon"),
+        ("clear", "cg-search-input__clear"),
+        ("submit", "cg-search-input__submit"),
+    ];
+
+    fn slot_attributes(&self) -> &crate::Attributes {
+        &self.field.attributes
+    }
+
+    fn slot_attributes_mut(&mut self) -> &mut crate::Attributes {
+        &mut self.field.attributes
+    }
+}
+
+impl SearchInput {
+    /// Appends classes (usually Tailwind utilities) to one inner layer; `Self::SLOTS` lists them.
+    ///
+    /// # Panics
+    ///
+    /// Panics when `slot` isn't one of this component's slots.
+    #[must_use]
+    pub fn slot_class(self, slot: &str, classes: &str) -> Self {
+        crate::Slotted::slot_class(self, slot, classes)
+    }
+
+    fn write_layers(&self, html: &mut String) {
         self.field.write_wrapper_start(html, "", true);
 
         let id = self.field.resolved_id();

@@ -222,6 +222,53 @@ impl Carousel {
 
 impl Component for Carousel {
     fn write_html(&self, html: &mut String) {
+        let start = html.len();
+        self.write_layers(html);
+        crate::slots::apply(self, html, start);
+    }
+
+    fn slot_error(&self) -> Option<String> {
+        crate::slots::unknown(self)
+    }
+}
+
+impl crate::Slotted for Carousel {
+    const NAME: &'static str = "Carousel";
+    const ROOT: &'static str = "cg-carousel";
+    const SLOTS: &'static [crate::Slot] = &[
+        ("viewport", "cg-carousel__viewport"),
+        ("slide", "cg-carousel__slide"),
+        ("media", "cg-carousel__media"),
+        ("caption", "cg-carousel__caption"),
+        ("title", "cg-carousel__title"),
+        ("description", "cg-carousel__description"),
+        ("control", "cg-carousel__control"),
+        ("indicators", "cg-carousel__indicators"),
+        ("indicator", "cg-carousel__indicator"),
+        ("pause", "cg-carousel__pause"),
+    ];
+
+    fn slot_attributes(&self) -> &crate::Attributes {
+        &self.attributes
+    }
+
+    fn slot_attributes_mut(&mut self) -> &mut crate::Attributes {
+        &mut self.attributes
+    }
+}
+
+impl Carousel {
+    /// Appends classes (usually Tailwind utilities) to one inner layer; `Self::SLOTS` lists them.
+    ///
+    /// # Panics
+    ///
+    /// Panics when `slot` isn't one of this component's slots.
+    #[must_use]
+    pub fn slot_class(self, slot: &str, classes: &str) -> Self {
+        crate::Slotted::slot_class(self, slot, classes)
+    }
+
+    fn write_layers(&self, html: &mut String) {
         assert!(!self.slides.is_empty(), "Carousel 至少需要一個 CarouselSlide。");
         let active = self.active_slide.as_deref().unwrap_or(&self.slides[0].key);
         assert!(

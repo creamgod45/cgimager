@@ -304,4 +304,101 @@ fn interaction_keywords_reject_conflicts_and_bad_calls() {
     assert!(error(r##"{{ cg_button("x", opens="1bad") }}"##).contains("不合法的 state key"));
     assert!(error(r##"{{ cg_button("x", linker_call="bad-name") }}"##).contains("call 不合法"));
     assert!(error(r##"{{ cg_link("x", "#", linker_call={"call": "a", "when": 1}) }}"##).contains("when"));
+    assert!(error(r##"{{ cg_button("x", linker_call="a", linker_bind=[{"call": "b"}]) }}"##).contains("只能擇一"));
+}
+
+#[test]
+fn linker_bind_template_helper_and_field_builders_match() {
+    use cg_component::{Combobox, ComboboxOption, LinkerCall, Select, TextInput};
+
+    assert_eq!(
+        render(
+            r#"<input name="keyword"{{ cg_linker_bind([
+                {"on": "input", "call": "preview", "debounce": 300, "args": "keyword"},
+                {"on": "blur", "call": "commit", "args": "form"},
+            ]) }}>"#
+        ),
+        r#"<input name="keyword" data-linker-bind="[{&quot;call&quot;:&quot;preview&quot;,&quot;on&quot;:&quot;input&quot;,&quot;args&quot;:&quot;keyword&quot;,&quot;debounce&quot;:300},{&quot;call&quot;:&quot;commit&quot;,&quot;on&quot;:&quot;blur&quot;,&quot;args&quot;:&quot;form&quot;}]">"#
+    );
+
+    assert_eq!(
+        render(
+            r#"{{ cg_text_input("keyword", label="關鍵字", linker_bind=[
+                {"on": "input", "call": "preview", "debounce": 300, "args": "keyword"},
+                {"on": "blur", "call": "commit", "args": "form"},
+            ]) }}"#
+        ),
+        TextInput::new("keyword", "關鍵字")
+            .linker_bind([
+                LinkerCall::new("preview").on("input").debounce(300).args("keyword"),
+                LinkerCall::new("commit").on("blur").args("form"),
+            ])
+            .render()
+            .into_string()
+    );
+
+    assert_eq!(
+        render(
+            r#"{{ cg_select("user", label="負責人", options=[{"value": "1", "label": "Alice"}], linker_call={"call": "assign", "value": "user", "extra": {"ticket": 7}}) }}"#
+        ),
+        Select::new("user", "負責人")
+            .options([("1", "Alice")])
+            .linker_call(LinkerCall::new("assign").value("user").extra("ticket", 7))
+            .render()
+            .into_string()
+    );
+
+    assert_eq!(
+        render(
+            r#"{{ cg_button("送出", linker_bind=[
+                {"on": "click", "call": "save", "args": "form"},
+                {"on": "dblclick", "call": "forceSave", "confirm": "確定強制儲存？"},
+            ]) }}"#
+        ),
+        Button::new("送出")
+            .linker_bind([
+                LinkerCall::new("save").on("click").args("form"),
+                LinkerCall::new("forceSave").on("dblclick").confirm("確定強制儲存？"),
+            ])
+            .render()
+            .into_string()
+    );
+
+    // Combobox forwards data-linker-bind to its hidden value input.
+    let combo = Combobox::new("owner", "負責人")
+        .options([ComboboxOption::new("1", "Alice")])
+        .linker_bind([LinkerCall::new("assign").value("owner")])
+        .render()
+        .into_string();
+    assert!(combo.contains(r#"type="hidden" name="owner" value="" data-combobox-value data-linker-bind="[{&quot;call&quot;:&quot;assign&quot;,&quot;value&quot;:&quot;owner&quot;}]""#));
+}
+
+#[test]
+fn linker_bind_rejects_invalid_specs() {
+    let mut environment = Environment::new();
+    cg_component::jinja::add_functions(&mut environment);
+    let error = |template: &str| environment.render_str(template, ()).unwrap_err().to_string();
+
+    assert!(error(r#"{{ cg_linker_bind([]) }}"#).contains("至少需要一組"));
+    assert!(error(r#"{{ cg_linker_bind("preview") }}"#).contains("需要陣列"));
+    assert!(error(r#"{{ cg_linker_bind([{"on": "input"}]) }}"#).contains("需要 call"));
+    assert!(error(r#"{{ cg_linker_bind([{"call": "bad-name"}]) }}"#).contains("call 不合法"));
+    assert!(error(r#"{{ cg_linker_bind([{"call": "ok", "when": 1}]) }}"#).contains("when"));
+    assert!(error(r#"{{ cg_linker_bind([{"call": "ok", "confirm": {"msg": "x"}}]) }}"#).contains("msg"));
+    assert!(error(r#"{{ cg_text_input("q", linker_call="a", linker_bind=[{"call": "b"}]) }}"#).contains("只能擇一"));
+}
+
+#[test]
+fn render_object_lists_the_permissions_it_accepts() {
+    let mut environment = Environment::new();
+    cg_component::jinja::add_functions(&mut environment);
+    let error = environment
+        .render_str(r#"{{ cg_render_object("x", allow=["Render"]) }}"#, ())
+        .unwrap_err();
+    assert!(
+        error
+            .to_string()
+            .contains("不認得的權限：Render；可用：render, state:read, state:write"),
+        "{error}"
+    );
 }

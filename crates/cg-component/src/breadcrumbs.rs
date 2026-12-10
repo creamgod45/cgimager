@@ -137,6 +137,48 @@ impl Breadcrumbs {
 
 impl Component for Breadcrumbs {
     fn write_html(&self, html: &mut String) {
+        let start = html.len();
+        self.write_layers(html);
+        crate::slots::apply(self, html, start);
+    }
+
+    fn slot_error(&self) -> Option<String> {
+        crate::slots::unknown(self)
+    }
+}
+
+impl crate::Slotted for Breadcrumbs {
+    const NAME: &'static str = "Breadcrumbs";
+    const ROOT: &'static str = "cg-breadcrumbs";
+    const SLOTS: &'static [crate::Slot] = &[
+        ("list", "cg-breadcrumbs__list"),
+        ("item", "cg-breadcrumbs__item"),
+        ("link", "cg-breadcrumbs__link"),
+        ("current", "cg-breadcrumbs__current"),
+        ("separator", "cg-breadcrumbs__separator"),
+    ];
+
+    fn slot_attributes(&self) -> &crate::Attributes {
+        &self.attributes
+    }
+
+    fn slot_attributes_mut(&mut self) -> &mut crate::Attributes {
+        &mut self.attributes
+    }
+}
+
+impl Breadcrumbs {
+    /// Appends classes (usually Tailwind utilities) to one inner layer; `Self::SLOTS` lists them.
+    ///
+    /// # Panics
+    ///
+    /// Panics when `slot` isn't one of this component's slots.
+    #[must_use]
+    pub fn slot_class(self, slot: &str, classes: &str) -> Self {
+        crate::Slotted::slot_class(self, slot, classes)
+    }
+
+    fn write_layers(&self, html: &mut String) {
         assert!(!self.items.is_empty(), "Breadcrumbs 至少需要一個 BreadcrumbItem。");
 
         let explicit_current: Vec<usize> = self

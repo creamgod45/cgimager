@@ -142,6 +142,50 @@ impl Hero {
 
 impl Component for Hero {
     fn write_html(&self, html: &mut String) {
+        let start = html.len();
+        self.write_layers(html);
+        crate::slots::apply(self, html, start);
+    }
+
+    fn slot_error(&self) -> Option<String> {
+        crate::slots::unknown(self)
+    }
+}
+
+impl crate::Slotted for Hero {
+    const NAME: &'static str = "Hero";
+    const ROOT: &'static str = "cg-hero";
+    const SLOTS: &'static [crate::Slot] = &[
+        ("body", "cg-hero__body"),
+        ("content", "cg-hero__content"),
+        ("eyebrow", "cg-hero__eyebrow"),
+        ("title", "cg-hero__title"),
+        ("description", "cg-hero__description"),
+        ("actions", "cg-hero__actions"),
+        ("media", "cg-hero__media"),
+    ];
+
+    fn slot_attributes(&self) -> &crate::Attributes {
+        &self.attributes
+    }
+
+    fn slot_attributes_mut(&mut self) -> &mut crate::Attributes {
+        &mut self.attributes
+    }
+}
+
+impl Hero {
+    /// Appends classes (usually Tailwind utilities) to one inner layer; `Self::SLOTS` lists them.
+    ///
+    /// # Panics
+    ///
+    /// Panics when `slot` isn't one of this component's slots.
+    #[must_use]
+    pub fn slot_class(self, slot: &str, classes: &str) -> Self {
+        crate::Slotted::slot_class(self, slot, classes)
+    }
+
+    fn write_layers(&self, html: &mut String) {
         if let Some(text) = self.title.as_text() {
             assert!(!text.trim().is_empty(), "Hero title 不可為空。");
         }

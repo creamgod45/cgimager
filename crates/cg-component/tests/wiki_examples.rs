@@ -4,7 +4,7 @@
 use laravel::view::Html;
 use laravel::view::minijinja::{AutoEscape, Environment};
 
-fn check(id: &str, html: &Html, template: &str) {
+fn check(id: &str, html: &Html, template: &str) -> String {
     assert!(!html.as_str().is_empty(), "{id} rendered nothing");
     let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/wiki-html");
     std::fs::create_dir_all(&dir).unwrap();
@@ -17,6 +17,7 @@ fn check(id: &str, html: &Html, template: &str) {
         .render_str(template, ())
         .unwrap_or_else(|error| panic!("{id} template failed: {error:#}"));
     assert!(!rendered.trim().is_empty(), "{id} template rendered nothing");
+    rendered
 }
 
 #[test]
@@ -1010,4 +1011,1623 @@ fn visually_hidden() {
         &html,
         r####"{{ cg_visually_hidden("螢幕閱讀器專用文字") }}"####,
     );
+}
+
+#[test]
+fn heading_slots() {
+    // #region heading-slots
+    use cg_component::{Component, Heading};
+
+    let html = Heading::new("訂單")
+        .level(2)
+        .description("近 30 天")
+        .slot_class("group", "gap-3")
+        .slot_class("description", "text-sm text-gray-500")
+        .render();
+    // #endregion heading-slots
+    let rendered = check(
+        "heading-slots",
+        &html,
+        r####"{{ cg_heading("訂單", level=2, description="近 30 天", slots={"group": "gap-3", "description": "text-sm text-gray-500"}) }}"####,
+    );
+    assert!(html.as_str().contains("gap-3"), "heading slot group: {html}");
+    assert!(rendered.contains("gap-3"), "heading template slot group: {rendered}");
+    assert!(
+        html.as_str().contains("text-sm text-gray-500"),
+        "heading slot description: {html}"
+    );
+    assert!(
+        rendered.contains("text-sm text-gray-500"),
+        "heading template slot description: {rendered}"
+    );
+}
+
+#[test]
+fn label_slots() {
+    // #region label-slots
+    use cg_component::{Component, Label};
+
+    let html = Label::new("電子郵件")
+        .for_id("email")
+        .required(true)
+        .slot_class("required", "p-4")
+        .render();
+    // #endregion label-slots
+    let rendered = check(
+        "label-slots",
+        &html,
+        r####"{{ cg_label("電子郵件", required=true, slots={"required": "p-4"}) }}"####,
+    );
+    assert!(html.as_str().contains("p-4"), "label slot required: {html}");
+    assert!(rendered.contains("p-4"), "label template slot required: {rendered}");
+}
+
+#[test]
+fn separator_slots() {
+    // #region separator-slots
+    use cg_component::{Component, Separator};
+
+    let html = Separator::labeled("或")
+        .slot_class("line", "p-4")
+        .slot_class("label", "text-lg font-semibold")
+        .render();
+    // #endregion separator-slots
+    let rendered = check(
+        "separator-slots",
+        &html,
+        r####"{{ cg_separator(label="或", slots={"line": "p-4", "label": "text-lg font-semibold"}) }}"####,
+    );
+    assert!(html.as_str().contains("p-4"), "separator slot line: {html}");
+    assert!(rendered.contains("p-4"), "separator template slot line: {rendered}");
+    assert!(
+        html.as_str().contains("text-lg font-semibold"),
+        "separator slot label: {html}"
+    );
+    assert!(
+        rendered.contains("text-lg font-semibold"),
+        "separator template slot label: {rendered}"
+    );
+}
+
+#[test]
+fn button_group_slots() {
+    // #region button-group-slots
+    use cg_component::{Button, ButtonGroup, Component};
+
+    let html = ButtonGroup::new()
+        .attached(true)
+        .push([Button::new("上一頁"), Button::new("下一頁")])
+        .slot_class("button", "p-4")
+        .render();
+    // #endregion button-group-slots
+    let rendered = check(
+        "button-group-slots",
+        &html,
+        r####"{{ cg_button_group(items=[cg_button("上一頁"), cg_button("下一頁")], attached=true, slots={"button": "p-4"}) }}"####,
+    );
+    assert!(html.as_str().contains("p-4"), "button-group slot button: {html}");
+    assert!(
+        rendered.contains("p-4"),
+        "button-group template slot button: {rendered}"
+    );
+}
+
+#[test]
+fn dropdown_menu_slots() {
+    // #region dropdown-menu-slots
+    use cg_component::{Component, DropdownMenu, Link};
+
+    let html = DropdownMenu::new("更多")
+        .push(Link::new("編輯", "/orders/1/edit"))
+        .push(Link::new("刪除", "/orders/1/delete"))
+        .slot_class("trigger", "p-4")
+        .slot_class("panel", "p-4")
+        .render();
+    // #endregion dropdown-menu-slots
+    let rendered = check(
+        "dropdown-menu-slots",
+        &html,
+        r####"{{ cg_dropdown_menu("更多", items=[cg_link("編輯", "/orders/1/edit"), cg_link("刪除", "/orders/1/delete")], slots={"trigger": "p-4", "panel": "p-4"}) }}"####,
+    );
+    assert!(html.as_str().contains("p-4"), "dropdown-menu slot trigger: {html}");
+    assert!(
+        rendered.contains("p-4"),
+        "dropdown-menu template slot trigger: {rendered}"
+    );
+    assert!(html.as_str().contains("p-4"), "dropdown-menu slot panel: {html}");
+    assert!(
+        rendered.contains("p-4"),
+        "dropdown-menu template slot panel: {rendered}"
+    );
+}
+
+#[test]
+fn link_slots() {
+    // #region link-slots
+    use cg_component::{Component, Link};
+
+    let html = Link::new("說明文件", "/docs")
+        .new_tab(true)
+        .slot_class("label", "text-lg font-semibold")
+        .render();
+    // #endregion link-slots
+    let rendered = check(
+        "link-slots",
+        &html,
+        r####"{{ cg_link("說明文件", "/docs", new_tab=true, slots={"label": "text-lg font-semibold"}) }}"####,
+    );
+    assert!(
+        html.as_str().contains("text-lg font-semibold"),
+        "link slot label: {html}"
+    );
+    assert!(
+        rendered.contains("text-lg font-semibold"),
+        "link template slot label: {rendered}"
+    );
+}
+
+#[test]
+fn checkbox_slots() {
+    // #region checkbox-slots
+    use cg_component::{Checkbox, Component};
+
+    let html = Checkbox::new("agree", "我同意服務條款")
+        .checked(true)
+        .slot_class("field", "mb-6")
+        .slot_class("row", "gap-3")
+        .render();
+    // #endregion checkbox-slots
+    let rendered = check(
+        "checkbox-slots",
+        &html,
+        r####"{{ cg_checkbox("agree", label="我同意服務條款", checked=true, slots={"field": "mb-6", "row": "gap-3"}) }}"####,
+    );
+    assert!(html.as_str().contains("mb-6"), "checkbox slot field: {html}");
+    assert!(rendered.contains("mb-6"), "checkbox template slot field: {rendered}");
+    assert!(html.as_str().contains("gap-3"), "checkbox slot row: {html}");
+    assert!(rendered.contains("gap-3"), "checkbox template slot row: {rendered}");
+}
+
+#[test]
+fn color_picker_slots() {
+    // #region color-picker-slots
+    use cg_component::{ColorPicker, Component};
+
+    let html = ColorPicker::new("color", "主題色")
+        .value("#3b82f6")
+        .presets(["#3b82f6", "#10b981"])
+        .slot_class("field", "mb-6")
+        .slot_class("label", "text-lg font-semibold")
+        .render();
+    // #endregion color-picker-slots
+    let rendered = check(
+        "color-picker-slots",
+        &html,
+        r####"{{ cg_color_picker("color", label="主題色", value="#3b82f6", presets=["#3b82f6", "#10b981"], slots={"field": "mb-6", "label": "text-lg font-semibold"}) }}"####,
+    );
+    assert!(html.as_str().contains("mb-6"), "color-picker slot field: {html}");
+    assert!(
+        rendered.contains("mb-6"),
+        "color-picker template slot field: {rendered}"
+    );
+    assert!(
+        html.as_str().contains("text-lg font-semibold"),
+        "color-picker slot label: {html}"
+    );
+    assert!(
+        rendered.contains("text-lg font-semibold"),
+        "color-picker template slot label: {rendered}"
+    );
+}
+
+#[test]
+fn combobox_slots() {
+    // #region combobox-slots
+    use cg_component::{Combobox, ComboboxOption, Component};
+
+    let html = Combobox::new("city", "城市")
+        .options([ComboboxOption::new("tpe", "台北"), ComboboxOption::new("khh", "高雄")])
+        .selected("tpe")
+        .placeholder("選擇城市")
+        .slot_class("field", "mb-6")
+        .slot_class("label", "text-lg font-semibold")
+        .render();
+    // #endregion combobox-slots
+    let rendered = check(
+        "combobox-slots",
+        &html,
+        r####"{{ cg_combobox("city", label="城市", options=[{"value": "tpe", "label": "台北"}, {"value": "khh", "label": "高雄"}], selected="tpe", slots={"field": "mb-6", "label": "text-lg font-semibold"}) }}"####,
+    );
+    assert!(html.as_str().contains("mb-6"), "combobox slot field: {html}");
+    assert!(rendered.contains("mb-6"), "combobox template slot field: {rendered}");
+    assert!(
+        html.as_str().contains("text-lg font-semibold"),
+        "combobox slot label: {html}"
+    );
+    assert!(
+        rendered.contains("text-lg font-semibold"),
+        "combobox template slot label: {rendered}"
+    );
+}
+
+#[test]
+fn date_input_slots() {
+    // #region date-input-slots
+    use cg_component::{Component, DateInput};
+
+    let html = DateInput::new("birthday", "生日")
+        .mode("date")
+        .max("2026-12-31")
+        .slot_class("field", "mb-6")
+        .slot_class("label", "text-lg font-semibold")
+        .render();
+    // #endregion date-input-slots
+    let rendered = check(
+        "date-input-slots",
+        &html,
+        r####"{{ cg_date_input("birthday", label="生日", mode="date", max="2026-12-31", slots={"field": "mb-6", "label": "text-lg font-semibold"}) }}"####,
+    );
+    assert!(html.as_str().contains("mb-6"), "date-input slot field: {html}");
+    assert!(rendered.contains("mb-6"), "date-input template slot field: {rendered}");
+    assert!(
+        html.as_str().contains("text-lg font-semibold"),
+        "date-input slot label: {html}"
+    );
+    assert!(
+        rendered.contains("text-lg font-semibold"),
+        "date-input template slot label: {rendered}"
+    );
+}
+
+#[test]
+fn date_picker_slots() {
+    // #region date-picker-slots
+    use cg_component::{Component, DatePicker};
+
+    let html = DatePicker::new("start", "開始日")
+        .value("2026-12-07")
+        .clearable(true)
+        .slot_class("field", "mb-6")
+        .slot_class("label", "text-lg font-semibold")
+        .render();
+    // #endregion date-picker-slots
+    let rendered = check(
+        "date-picker-slots",
+        &html,
+        r####"{{ cg_date_picker("start", label="開始日", value="2026-12-07", clearable=true, slots={"field": "mb-6", "label": "text-lg font-semibold"}) }}"####,
+    );
+    assert!(html.as_str().contains("mb-6"), "date-picker slot field: {html}");
+    assert!(rendered.contains("mb-6"), "date-picker template slot field: {rendered}");
+    assert!(
+        html.as_str().contains("text-lg font-semibold"),
+        "date-picker slot label: {html}"
+    );
+    assert!(
+        rendered.contains("text-lg font-semibold"),
+        "date-picker template slot label: {rendered}"
+    );
+}
+
+#[test]
+fn file_upload_slots() {
+    // #region file-upload-slots
+    use cg_component::{Component, FileUpload};
+
+    let html = FileUpload::new("avatar", "頭像")
+        .accept("image/*")
+        .max_size_kb(2048)
+        .slot_class("field", "mb-6")
+        .slot_class("label", "text-lg font-semibold")
+        .render();
+    // #endregion file-upload-slots
+    let rendered = check(
+        "file-upload-slots",
+        &html,
+        r####"{{ cg_file_upload("avatar", label="頭像", accept="image/*", max_size_kb=2048, slots={"field": "mb-6", "label": "text-lg font-semibold"}) }}"####,
+    );
+    assert!(html.as_str().contains("mb-6"), "file-upload slot field: {html}");
+    assert!(rendered.contains("mb-6"), "file-upload template slot field: {rendered}");
+    assert!(
+        html.as_str().contains("text-lg font-semibold"),
+        "file-upload slot label: {html}"
+    );
+    assert!(
+        rendered.contains("text-lg font-semibold"),
+        "file-upload template slot label: {rendered}"
+    );
+}
+
+#[test]
+fn file_drop_slots() {
+    // #region file-drop-slots
+    use cg_component::{Component, FileDrop};
+
+    let html = FileDrop::new("attachments")
+        .id("attachments-drop")
+        .multiple(3)
+        .grid()
+        .accept(["image/*", ".pdf"])
+        .max_size("20MB")
+        .locale("zh_TW")
+        .slot_class("zone", "p-4")
+        .slot_class("icon", "size-5")
+        .render();
+    // #endregion file-drop-slots
+    let rendered = check(
+        "file-drop-slots",
+        &html,
+        r####"{{ cg_file_drop("attachments", id="attachments-drop", multiple=3, layout="grid", accept=["image/*", ".pdf"], max_size="20MB", locale="zh_TW", slots={"zone": "p-4", "icon": "size-5"}) }}"####,
+    );
+    assert!(html.as_str().contains("p-4"), "file-drop slot zone: {html}");
+    assert!(rendered.contains("p-4"), "file-drop template slot zone: {rendered}");
+    assert!(html.as_str().contains("size-5"), "file-drop slot icon: {html}");
+    assert!(rendered.contains("size-5"), "file-drop template slot icon: {rendered}");
+}
+
+#[test]
+fn radio_button_slots() {
+    // #region radio-button-slots
+    use cg_component::{Component, RadioButton};
+
+    let html = RadioButton::new("plan", "pro", "專業版")
+        .checked(true)
+        .slot_class("field", "mb-6")
+        .slot_class("row", "gap-3")
+        .render();
+    // #endregion radio-button-slots
+    let rendered = check(
+        "radio-button-slots",
+        &html,
+        r####"{{ cg_radio_button("plan", "pro", label="專業版", checked=true, slots={"field": "mb-6", "row": "gap-3"}) }}"####,
+    );
+    assert!(html.as_str().contains("mb-6"), "radio-button slot field: {html}");
+    assert!(
+        rendered.contains("mb-6"),
+        "radio-button template slot field: {rendered}"
+    );
+    assert!(html.as_str().contains("gap-3"), "radio-button slot row: {html}");
+    assert!(rendered.contains("gap-3"), "radio-button template slot row: {rendered}");
+}
+
+#[test]
+fn rating_slots() {
+    // #region rating-slots
+    use cg_component::{Component, Rating};
+
+    let html = Rating::new("score", "評分")
+        .max(5)
+        .value(4)
+        .slot_class("field", "mb-6")
+        .slot_class("label", "text-lg font-semibold")
+        .render();
+    // #endregion rating-slots
+    let rendered = check(
+        "rating-slots",
+        &html,
+        r####"{{ cg_rating("score", label="評分", max=5, value=4, slots={"field": "mb-6", "label": "text-lg font-semibold"}) }}"####,
+    );
+    assert!(html.as_str().contains("mb-6"), "rating slot field: {html}");
+    assert!(rendered.contains("mb-6"), "rating template slot field: {rendered}");
+    assert!(
+        html.as_str().contains("text-lg font-semibold"),
+        "rating slot label: {html}"
+    );
+    assert!(
+        rendered.contains("text-lg font-semibold"),
+        "rating template slot label: {rendered}"
+    );
+}
+
+#[test]
+fn rich_text_editor_slots() {
+    // #region rich-text-editor-slots
+    use cg_component::{Component, RichTextEditor};
+
+    let html = RichTextEditor::new("body", "內容")
+        .placeholder("輸入內容")
+        .height("md")
+        .slot_class("field", "mb-6")
+        .slot_class("label", "text-lg font-semibold")
+        .render();
+    // #endregion rich-text-editor-slots
+    let rendered = check(
+        "rich-text-editor-slots",
+        &html,
+        r####"{{ cg_rich_text_editor("body", label="內容", placeholder="輸入內容", height="md", slots={"field": "mb-6", "label": "text-lg font-semibold"}) }}"####,
+    );
+    assert!(html.as_str().contains("mb-6"), "rich-text-editor slot field: {html}");
+    assert!(
+        rendered.contains("mb-6"),
+        "rich-text-editor template slot field: {rendered}"
+    );
+    assert!(
+        html.as_str().contains("text-lg font-semibold"),
+        "rich-text-editor slot label: {html}"
+    );
+    assert!(
+        rendered.contains("text-lg font-semibold"),
+        "rich-text-editor template slot label: {rendered}"
+    );
+}
+
+#[test]
+fn search_input_slots() {
+    // #region search-input-slots
+    use cg_component::{Component, SearchInput};
+
+    let html = SearchInput::new("q", "搜尋")
+        .placeholder("關鍵字")
+        .clearable(true)
+        .slot_class("field", "mb-6")
+        .slot_class("label", "text-lg font-semibold")
+        .render();
+    // #endregion search-input-slots
+    let rendered = check(
+        "search-input-slots",
+        &html,
+        r####"{{ cg_search_input("q", label="搜尋", placeholder="關鍵字", clearable=true, slots={"field": "mb-6", "label": "text-lg font-semibold"}) }}"####,
+    );
+    assert!(html.as_str().contains("mb-6"), "search-input slot field: {html}");
+    assert!(
+        rendered.contains("mb-6"),
+        "search-input template slot field: {rendered}"
+    );
+    assert!(
+        html.as_str().contains("text-lg font-semibold"),
+        "search-input slot label: {html}"
+    );
+    assert!(
+        rendered.contains("text-lg font-semibold"),
+        "search-input template slot label: {rendered}"
+    );
+}
+
+#[test]
+fn segmented_control_slots() {
+    // #region segmented-control-slots
+    use cg_component::{Component, SegmentedControl};
+
+    let html = SegmentedControl::new("view", "檢視")
+        .options([("list", "清單"), ("grid", "格狀")])
+        .selected("list")
+        .slot_class("field", "mb-6")
+        .slot_class("legend", "text-lg font-semibold")
+        .render();
+    // #endregion segmented-control-slots
+    let rendered = check(
+        "segmented-control-slots",
+        &html,
+        r####"{{ cg_segmented_control("view", label="檢視", options=[{"value": "list", "label": "清單"}, {"value": "grid", "label": "格狀"}], selected="list", slots={"field": "mb-6", "legend": "text-lg font-semibold"}) }}"####,
+    );
+    assert!(html.as_str().contains("mb-6"), "segmented-control slot field: {html}");
+    assert!(
+        rendered.contains("mb-6"),
+        "segmented-control template slot field: {rendered}"
+    );
+    assert!(
+        html.as_str().contains("text-lg font-semibold"),
+        "segmented-control slot legend: {html}"
+    );
+    assert!(
+        rendered.contains("text-lg font-semibold"),
+        "segmented-control template slot legend: {rendered}"
+    );
+}
+
+#[test]
+fn select_slots() {
+    // #region select-slots
+    use cg_component::{Component, Select};
+
+    let html = Select::new("role", "角色")
+        .options([("admin", "管理員"), ("user", "一般使用者")])
+        .selected("user")
+        .slot_class("field", "mb-6")
+        .slot_class("label", "text-lg font-semibold")
+        .render();
+    // #endregion select-slots
+    let rendered = check(
+        "select-slots",
+        &html,
+        r####"{{ cg_select("role", label="角色", options=[{"value": "admin", "label": "管理員"}, {"value": "user", "label": "一般使用者"}], selected="user", slots={"field": "mb-6", "label": "text-lg font-semibold"}) }}"####,
+    );
+    assert!(html.as_str().contains("mb-6"), "select slot field: {html}");
+    assert!(rendered.contains("mb-6"), "select template slot field: {rendered}");
+    assert!(
+        html.as_str().contains("text-lg font-semibold"),
+        "select slot label: {html}"
+    );
+    assert!(
+        rendered.contains("text-lg font-semibold"),
+        "select template slot label: {rendered}"
+    );
+}
+
+#[test]
+fn slider_slots() {
+    // #region slider-slots
+    use cg_component::{Component, Slider};
+
+    let html = Slider::new("volume", "音量")
+        .range(0.0, 100.0)
+        .value(40.0)
+        .show_value(true)
+        .slot_class("field", "mb-6")
+        .slot_class("label", "text-lg font-semibold")
+        .render();
+    // #endregion slider-slots
+    let rendered = check(
+        "slider-slots",
+        &html,
+        r####"{{ cg_slider("volume", label="音量", min=0, max=100, value=40, show_value=true, slots={"field": "mb-6", "label": "text-lg font-semibold"}) }}"####,
+    );
+    assert!(html.as_str().contains("mb-6"), "slider slot field: {html}");
+    assert!(rendered.contains("mb-6"), "slider template slot field: {rendered}");
+    assert!(
+        html.as_str().contains("text-lg font-semibold"),
+        "slider slot label: {html}"
+    );
+    assert!(
+        rendered.contains("text-lg font-semibold"),
+        "slider template slot label: {rendered}"
+    );
+}
+
+#[test]
+fn text_area_slots() {
+    // #region text-area-slots
+    use cg_component::{Component, TextArea};
+
+    let html = TextArea::new("note", "備註")
+        .rows(4)
+        .max_length(200)
+        .slot_class("field", "mb-6")
+        .slot_class("label", "text-lg font-semibold")
+        .render();
+    // #endregion text-area-slots
+    let rendered = check(
+        "text-area-slots",
+        &html,
+        r####"{{ cg_text_area("note", label="備註", rows=4, max_length=200, slots={"field": "mb-6", "label": "text-lg font-semibold"}) }}"####,
+    );
+    assert!(html.as_str().contains("mb-6"), "text-area slot field: {html}");
+    assert!(rendered.contains("mb-6"), "text-area template slot field: {rendered}");
+    assert!(
+        html.as_str().contains("text-lg font-semibold"),
+        "text-area slot label: {html}"
+    );
+    assert!(
+        rendered.contains("text-lg font-semibold"),
+        "text-area template slot label: {rendered}"
+    );
+}
+
+#[test]
+fn text_input_slots() {
+    // #region text-input-slots
+    use cg_component::{Component, TextInput};
+
+    let html = TextInput::new("email", "Email")
+        .input_type("email")
+        .placeholder("you@example.com")
+        .slot_class("field", "mb-6")
+        .slot_class("label", "text-lg font-semibold")
+        .render();
+    // #endregion text-input-slots
+    let rendered = check(
+        "text-input-slots",
+        &html,
+        r####"{{ cg_text_input("email", label="Email", type="email", placeholder="you@example.com", slots={"field": "mb-6", "label": "text-lg font-semibold"}) }}"####,
+    );
+    assert!(html.as_str().contains("mb-6"), "text-input slot field: {html}");
+    assert!(rendered.contains("mb-6"), "text-input template slot field: {rendered}");
+    assert!(
+        html.as_str().contains("text-lg font-semibold"),
+        "text-input slot label: {html}"
+    );
+    assert!(
+        rendered.contains("text-lg font-semibold"),
+        "text-input template slot label: {rendered}"
+    );
+}
+
+#[test]
+fn toggle_slots() {
+    // #region toggle-slots
+    use cg_component::{Component, Toggle};
+
+    let html = Toggle::new("notify", "接收通知")
+        .checked(true)
+        .color("success")
+        .slot_class("field", "mb-6")
+        .slot_class("label", "text-lg font-semibold")
+        .render();
+    // #endregion toggle-slots
+    let rendered = check(
+        "toggle-slots",
+        &html,
+        r####"{{ cg_toggle("notify", label="接收通知", checked=true, color="success", slots={"field": "mb-6", "label": "text-lg font-semibold"}) }}"####,
+    );
+    assert!(html.as_str().contains("mb-6"), "toggle slot field: {html}");
+    assert!(rendered.contains("mb-6"), "toggle template slot field: {rendered}");
+    assert!(
+        html.as_str().contains("text-lg font-semibold"),
+        "toggle slot label: {html}"
+    );
+    assert!(
+        rendered.contains("text-lg font-semibold"),
+        "toggle template slot label: {rendered}"
+    );
+}
+
+#[test]
+fn chart_slots() {
+    // #region chart-slots
+    use cg_component::{Chart, ChartSeries, Component};
+
+    let html = Chart::new("sales")
+        .chart_type("column")
+        .title("月營收")
+        .category_field("month")
+        .push_series(ChartSeries::new("amount", "營收"))
+        .data(vec![
+            serde_json::json!({"month": "1 月", "amount": 120}),
+            serde_json::json!({"month": "2 月", "amount": 180}),
+        ])
+        .slot_class("header", "p-4")
+        .slot_class("title", "text-lg font-semibold")
+        .render();
+    // #endregion chart-slots
+    let rendered = check(
+        "chart-slots",
+        &html,
+        r####"{{ cg_chart("sales", type="column", title="月營收", category_field="month", series=[{"field": "amount", "label": "營收"}], data=[{"month": "1 月", "amount": 120}, {"month": "2 月", "amount": 180}], slots={"header": "p-4", "title": "text-lg font-semibold"}) }}"####,
+    );
+    assert!(html.as_str().contains("p-4"), "chart slot header: {html}");
+    assert!(rendered.contains("p-4"), "chart template slot header: {rendered}");
+    assert!(
+        html.as_str().contains("text-lg font-semibold"),
+        "chart slot title: {html}"
+    );
+    assert!(
+        rendered.contains("text-lg font-semibold"),
+        "chart template slot title: {rendered}"
+    );
+}
+
+#[test]
+fn accordion_slots() {
+    // #region accordion-slots
+    use cg_component::{Accordion, AccordionItem, Component};
+
+    let html = Accordion::new()
+        .push(AccordionItem::new("q1", "如何退貨？", "七天內可退貨。").open(true))
+        .push(AccordionItem::new("q2", "運費怎麼算？", "滿千免運。"))
+        .slot_class("item", "p-4")
+        .slot_class("summary", "text-sm text-gray-500")
+        .render();
+    // #endregion accordion-slots
+    let rendered = check(
+        "accordion-slots",
+        &html,
+        r####"{{ cg_accordion(items=[{"key": "q1", "label": "如何退貨？", "content": "七天內可退貨。", "open": true}, {"key": "q2", "label": "運費怎麼算？", "content": "滿千免運。"}], slots={"item": "p-4", "summary": "text-sm text-gray-500"}) }}"####,
+    );
+    assert!(html.as_str().contains("p-4"), "accordion slot item: {html}");
+    assert!(rendered.contains("p-4"), "accordion template slot item: {rendered}");
+    assert!(
+        html.as_str().contains("text-sm text-gray-500"),
+        "accordion slot summary: {html}"
+    );
+    assert!(
+        rendered.contains("text-sm text-gray-500"),
+        "accordion template slot summary: {rendered}"
+    );
+}
+
+#[test]
+fn item_list_slots() {
+    // #region item-list-slots
+    use cg_component::{Component, ItemList, ListItem};
+
+    let html = ItemList::new()
+        .push(ListItem::new("a", "第一項").description("說明文字"))
+        .push(ListItem::new("b", "第二項").url("/b"))
+        .slot_class("item", "p-4")
+        .slot_class("item-body", "p-4")
+        .render();
+    // #endregion item-list-slots
+    let rendered = check(
+        "item-list-slots",
+        &html,
+        r####"{{ cg_item_list(items=[{"key": "a", "label": "第一項", "description": "說明文字"}, {"key": "b", "label": "第二項", "url": "/b"}], slots={"item": "p-4", "item-body": "p-4"}) }}"####,
+    );
+    assert!(html.as_str().contains("p-4"), "item-list slot item: {html}");
+    assert!(rendered.contains("p-4"), "item-list template slot item: {rendered}");
+    assert!(html.as_str().contains("p-4"), "item-list slot item-body: {html}");
+    assert!(
+        rendered.contains("p-4"),
+        "item-list template slot item-body: {rendered}"
+    );
+}
+
+#[test]
+fn table_slots() {
+    // #region table-slots
+    use cg_component::{Component, Table, TableColumn, TableRow};
+
+    let html = Table::new()
+        .columns([TableColumn::new("id", "ID"), TableColumn::new("name", "姓名")])
+        .rows([TableRow::new("1").cell("id", "1").cell("name", "王小明")])
+        .striped(true)
+        .slot_class("table", "p-4")
+        .slot_class("row", "gap-3")
+        .render();
+    // #endregion table-slots
+    let rendered = check(
+        "table-slots",
+        &html,
+        r####"{{ cg_table(columns=[{"key": "id", "label": "ID"}, {"key": "name", "label": "姓名"}], rows=[{"key": "1", "id": 1, "name": "王小明"}], striped=true, slots={"table": "p-4", "row": "gap-3"}) }}"####,
+    );
+    assert!(html.as_str().contains("p-4"), "table slot table: {html}");
+    assert!(rendered.contains("p-4"), "table template slot table: {rendered}");
+    assert!(html.as_str().contains("gap-3"), "table slot row: {html}");
+    assert!(rendered.contains("gap-3"), "table template slot row: {rendered}");
+}
+
+#[test]
+fn tabs_slots() {
+    // #region tabs-slots
+    use cg_component::{Component, Tab, Tabs};
+
+    let html = Tabs::new()
+        .push(Tab::new("overview", "概覽", "概覽內容"))
+        .push(Tab::new("settings", "設定", "設定內容"))
+        .active("overview")
+        .slot_class("list", "gap-3")
+        .slot_class("tab", "p-4")
+        .render();
+    // #endregion tabs-slots
+    let rendered = check(
+        "tabs-slots",
+        &html,
+        r####"{{ cg_tabs(tabs=[{"key": "overview", "label": "概覽", "content": "概覽內容"}, {"key": "settings", "label": "設定", "content": "設定內容"}], active="overview", slots={"list": "gap-3", "tab": "p-4"}) }}"####,
+    );
+    assert!(html.as_str().contains("gap-3"), "tabs slot list: {html}");
+    assert!(rendered.contains("gap-3"), "tabs template slot list: {rendered}");
+    assert!(html.as_str().contains("p-4"), "tabs slot tab: {html}");
+    assert!(rendered.contains("p-4"), "tabs template slot tab: {rendered}");
+}
+
+#[test]
+fn tree_view_slots() {
+    // #region tree-view-slots
+    use cg_component::{Component, TreeNode, TreeView};
+
+    let html = TreeView::new()
+        .push(
+            TreeNode::new("src", "src")
+                .expanded(true)
+                .push(TreeNode::new("main", "main.rs")),
+        )
+        .slot_class("tree", "p-4")
+        .slot_class("group", "gap-3")
+        .render();
+    // #endregion tree-view-slots
+    let rendered = check(
+        "tree-view-slots",
+        &html,
+        r####"{{ cg_tree_view(nodes=[{"key": "src", "label": "src", "expanded": true, "children": [{"key": "main", "label": "main.rs"}]}], slots={"tree": "p-4", "group": "gap-3"}) }}"####,
+    );
+    assert!(html.as_str().contains("p-4"), "tree-view slot tree: {html}");
+    assert!(rendered.contains("p-4"), "tree-view template slot tree: {rendered}");
+    assert!(html.as_str().contains("gap-3"), "tree-view slot group: {html}");
+    assert!(rendered.contains("gap-3"), "tree-view template slot group: {rendered}");
+}
+
+#[test]
+fn alert_slots() {
+    // #region alert-slots
+    use cg_component::{Alert, Component};
+
+    let html = Alert::new("儲存成功")
+        .success()
+        .title("完成")
+        .slot_class("icon", "size-5")
+        .slot_class("body", "p-4")
+        .render();
+    // #endregion alert-slots
+    let rendered = check(
+        "alert-slots",
+        &html,
+        r####"{{ cg_alert("儲存成功", title="完成", type="success", slots={"icon": "size-5", "body": "p-4"}) }}"####,
+    );
+    assert!(html.as_str().contains("size-5"), "alert slot icon: {html}");
+    assert!(rendered.contains("size-5"), "alert template slot icon: {rendered}");
+    assert!(html.as_str().contains("p-4"), "alert slot body: {html}");
+    assert!(rendered.contains("p-4"), "alert template slot body: {rendered}");
+}
+
+#[test]
+fn callout_slots() {
+    // #region callout-slots
+    use cg_component::{Callout, Component};
+
+    let html = Callout::new("請先備份資料再升級。")
+        .warning()
+        .title("注意")
+        .slot_class("icon", "size-5")
+        .slot_class("body", "p-4")
+        .render();
+    // #endregion callout-slots
+    let rendered = check(
+        "callout-slots",
+        &html,
+        r####"{{ cg_callout("請先備份資料再升級。", title="注意", type="warning", slots={"icon": "size-5", "body": "p-4"}) }}"####,
+    );
+    assert!(html.as_str().contains("size-5"), "callout slot icon: {html}");
+    assert!(rendered.contains("size-5"), "callout template slot icon: {rendered}");
+    assert!(html.as_str().contains("p-4"), "callout slot body: {html}");
+    assert!(rendered.contains("p-4"), "callout template slot body: {rendered}");
+}
+
+#[test]
+fn toast_slots() {
+    // #region toast-slots
+    use cg_component::{Component, Toast};
+
+    let html = Toast::new("已複製到剪貼簿")
+        .success()
+        .timeout(3000)
+        .slot_class("icon", "size-5")
+        .slot_class("body", "p-4")
+        .render();
+    // #endregion toast-slots
+    let rendered = check(
+        "toast-slots",
+        &html,
+        r####"{{ cg_toast("已複製到剪貼簿", type="success", timeout=3000, slots={"icon": "size-5", "body": "p-4"}) }}"####,
+    );
+    assert!(html.as_str().contains("size-5"), "toast slot icon: {html}");
+    assert!(rendered.contains("size-5"), "toast template slot icon: {rendered}");
+    assert!(html.as_str().contains("p-4"), "toast slot body: {html}");
+    assert!(rendered.contains("p-4"), "toast template slot body: {rendered}");
+}
+
+#[test]
+fn breadcrumbs_slots() {
+    // #region breadcrumbs-slots
+    use cg_component::{BreadcrumbItem, Breadcrumbs, Component};
+
+    let html = Breadcrumbs::new()
+        .push(BreadcrumbItem::new("home", "首頁").url("/"))
+        .push(BreadcrumbItem::new("orders", "訂單").current(true))
+        .slot_class("list", "gap-3")
+        .slot_class("item", "p-4")
+        .render();
+    // #endregion breadcrumbs-slots
+    let rendered = check(
+        "breadcrumbs-slots",
+        &html,
+        r####"{{ cg_breadcrumbs(items=[{"key": "home", "label": "首頁", "url": "/"}, {"key": "orders", "label": "訂單", "current": true}], slots={"list": "gap-3", "item": "p-4"}) }}"####,
+    );
+    assert!(html.as_str().contains("gap-3"), "breadcrumbs slot list: {html}");
+    assert!(rendered.contains("gap-3"), "breadcrumbs template slot list: {rendered}");
+    assert!(html.as_str().contains("p-4"), "breadcrumbs slot item: {html}");
+    assert!(rendered.contains("p-4"), "breadcrumbs template slot item: {rendered}");
+}
+
+#[test]
+fn navigation_slots() {
+    // #region navigation-slots
+    use cg_component::{Component, Navigation, NavigationItem};
+
+    let html = Navigation::new()
+        .push(NavigationItem::new("home", "首頁").url("/").current(true))
+        .push(NavigationItem::new("settings", "設定").url("/settings"))
+        .slot_class("list", "gap-3")
+        .slot_class("item", "p-4")
+        .render();
+    // #endregion navigation-slots
+    let rendered = check(
+        "navigation-slots",
+        &html,
+        r####"{{ cg_navigation(items=[{"key": "home", "label": "首頁", "url": "/", "current": true}, {"key": "settings", "label": "設定", "url": "/settings"}], slots={"list": "gap-3", "item": "p-4"}) }}"####,
+    );
+    assert!(html.as_str().contains("gap-3"), "navigation slot list: {html}");
+    assert!(rendered.contains("gap-3"), "navigation template slot list: {rendered}");
+    assert!(html.as_str().contains("p-4"), "navigation slot item: {html}");
+    assert!(rendered.contains("p-4"), "navigation template slot item: {rendered}");
+}
+
+#[test]
+fn pagination_slots() {
+    // #region pagination-slots
+    use cg_component::{Component, Pagination};
+
+    let html = Pagination::new(3, 10, "/orders")
+        .summary(21, 30, 100)
+        .slot_class("summary", "text-sm text-gray-500")
+        .slot_class("pages", "gap-3")
+        .render();
+    // #endregion pagination-slots
+    let rendered = check(
+        "pagination-slots",
+        &html,
+        r####"{{ cg_pagination(3, 10, "/orders", slots={"summary": "text-sm text-gray-500", "pages": "gap-3"}) }}"####,
+    );
+    assert!(
+        html.as_str().contains("text-sm text-gray-500"),
+        "pagination slot summary: {html}"
+    );
+    assert!(
+        rendered.contains("text-sm text-gray-500"),
+        "pagination template slot summary: {rendered}"
+    );
+    assert!(html.as_str().contains("gap-3"), "pagination slot pages: {html}");
+    assert!(rendered.contains("gap-3"), "pagination template slot pages: {rendered}");
+}
+
+#[test]
+fn progress_bar_slots() {
+    // #region progress-bar-slots
+    use cg_component::{Component, ProgressBar};
+
+    let html = ProgressBar::new("上傳進度")
+        .value(60.0)
+        .show_value(true)
+        .slot_class("heading", "text-lg font-semibold")
+        .slot_class("value", "p-4")
+        .render();
+    // #endregion progress-bar-slots
+    let rendered = check(
+        "progress-bar-slots",
+        &html,
+        r####"{{ cg_progress_bar("上傳進度", value=60, show_value=true, slots={"heading": "text-lg font-semibold", "value": "p-4"}) }}"####,
+    );
+    assert!(
+        html.as_str().contains("text-lg font-semibold"),
+        "progress-bar slot heading: {html}"
+    );
+    assert!(
+        rendered.contains("text-lg font-semibold"),
+        "progress-bar template slot heading: {rendered}"
+    );
+    assert!(html.as_str().contains("p-4"), "progress-bar slot value: {html}");
+    assert!(rendered.contains("p-4"), "progress-bar template slot value: {rendered}");
+}
+
+#[test]
+fn progress_indicator_slots() {
+    // #region progress-indicator-slots
+    use cg_component::{Component, ProgressIndicator};
+
+    let html = ProgressIndicator::new("完成度")
+        .value(75.0)
+        .show_value(true)
+        .slot_class("svg", "p-4")
+        .slot_class("track", "p-4")
+        .render();
+    // #endregion progress-indicator-slots
+    let rendered = check(
+        "progress-indicator-slots",
+        &html,
+        r####"{{ cg_progress_indicator("完成度", value=75, show_value=true, slots={"svg": "p-4", "track": "p-4"}) }}"####,
+    );
+    assert!(html.as_str().contains("p-4"), "progress-indicator slot svg: {html}");
+    assert!(
+        rendered.contains("p-4"),
+        "progress-indicator template slot svg: {rendered}"
+    );
+    assert!(html.as_str().contains("p-4"), "progress-indicator slot track: {html}");
+    assert!(
+        rendered.contains("p-4"),
+        "progress-indicator template slot track: {rendered}"
+    );
+}
+
+#[test]
+fn skeleton_slots() {
+    // #region skeleton-slots
+    use cg_component::{Component, Skeleton};
+
+    let html = Skeleton::new("載入中").lines(3).slot_class("block", "p-4").render();
+    // #endregion skeleton-slots
+    let rendered = check(
+        "skeleton-slots",
+        &html,
+        r####"{{ cg_skeleton(lines=3, slots={"block": "p-4"}) }}"####,
+    );
+    assert!(html.as_str().contains("p-4"), "skeleton slot block: {html}");
+    assert!(rendered.contains("p-4"), "skeleton template slot block: {rendered}");
+}
+
+#[test]
+fn spinner_slots() {
+    // #region spinner-slots
+    use cg_component::{Component, Spinner};
+
+    let html = Spinner::new("載入中")
+        .size("lg")
+        .slot_class("track", "p-4")
+        .slot_class("arc", "p-4")
+        .render();
+    // #endregion spinner-slots
+    let rendered = check(
+        "spinner-slots",
+        &html,
+        r####"{{ cg_spinner(size="lg", slots={"track": "p-4", "arc": "p-4"}) }}"####,
+    );
+    assert!(html.as_str().contains("p-4"), "spinner slot track: {html}");
+    assert!(rendered.contains("p-4"), "spinner template slot track: {rendered}");
+    assert!(html.as_str().contains("p-4"), "spinner slot arc: {html}");
+    assert!(rendered.contains("p-4"), "spinner template slot arc: {rendered}");
+}
+
+#[test]
+fn stepper_slots() {
+    // #region stepper-slots
+    use cg_component::{Component, Step, Stepper};
+
+    let html = Stepper::new()
+        .push(Step::new("cart", "購物車").complete())
+        .push(Step::new("pay", "付款").current())
+        .push(Step::new("done", "完成"))
+        .active("pay")
+        .slot_class("list", "gap-3")
+        .slot_class("step", "p-4")
+        .render();
+    // #endregion stepper-slots
+    let rendered = check(
+        "stepper-slots",
+        &html,
+        r####"{{ cg_stepper(steps=[{"key": "cart", "label": "購物車", "status": "complete"}, {"key": "pay", "label": "付款", "status": "current"}, {"key": "done", "label": "完成"}], active="pay", slots={"list": "gap-3", "step": "p-4"}) }}"####,
+    );
+    assert!(html.as_str().contains("gap-3"), "stepper slot list: {html}");
+    assert!(rendered.contains("gap-3"), "stepper template slot list: {rendered}");
+    assert!(html.as_str().contains("p-4"), "stepper slot step: {html}");
+    assert!(rendered.contains("p-4"), "stepper template slot step: {rendered}");
+}
+
+#[test]
+fn avatar_slots() {
+    // #region avatar-slots
+    use cg_component::{Avatar, Component};
+
+    let html = Avatar::new("王小明")
+        .initials("王")
+        .size("lg")
+        .status("online")
+        .slot_class("initials", "p-4")
+        .slot_class("status", "text-sm text-gray-500")
+        .render();
+    // #endregion avatar-slots
+    let rendered = check(
+        "avatar-slots",
+        &html,
+        r####"{{ cg_avatar("王小明", initials="王", size="lg", status="online", slots={"initials": "p-4", "status": "text-sm text-gray-500"}) }}"####,
+    );
+    assert!(html.as_str().contains("p-4"), "avatar slot initials: {html}");
+    assert!(rendered.contains("p-4"), "avatar template slot initials: {rendered}");
+    assert!(
+        html.as_str().contains("text-sm text-gray-500"),
+        "avatar slot status: {html}"
+    );
+    assert!(
+        rendered.contains("text-sm text-gray-500"),
+        "avatar template slot status: {rendered}"
+    );
+}
+
+#[test]
+fn card_slots() {
+    // #region card-slots
+    use cg_component::{Card, Component};
+
+    let html = Card::titled("方案")
+        .description("適合小型團隊")
+        .body("每月 NT$299")
+        .slot_class("header", "p-4")
+        .slot_class("heading", "text-lg font-semibold")
+        .render();
+    // #endregion card-slots
+    let rendered = check(
+        "card-slots",
+        &html,
+        r####"{{ cg_card(title="方案", description="適合小型團隊", body="每月 NT$299", slots={"header": "p-4", "heading": "text-lg font-semibold"}) }}"####,
+    );
+    assert!(html.as_str().contains("p-4"), "card slot header: {html}");
+    assert!(rendered.contains("p-4"), "card template slot header: {rendered}");
+    assert!(
+        html.as_str().contains("text-lg font-semibold"),
+        "card slot heading: {html}"
+    );
+    assert!(
+        rendered.contains("text-lg font-semibold"),
+        "card template slot heading: {rendered}"
+    );
+}
+
+#[test]
+fn carousel_slots() {
+    // #region carousel-slots
+    use cg_component::{Carousel, CarouselSlide, Component};
+
+    let html = Carousel::new()
+        .push(CarouselSlide::new("a", "第一張"))
+        .push(CarouselSlide::new("b", "第二張"))
+        .active("a")
+        .slot_class("viewport", "p-4")
+        .slot_class("slide", "p-4")
+        .render();
+    // #endregion carousel-slots
+    let rendered = check(
+        "carousel-slots",
+        &html,
+        r####"{{ cg_carousel(slides=[{"key": "a", "content": "第一張"}, {"key": "b", "content": "第二張"}], active="a", slots={"viewport": "p-4", "slide": "p-4"}) }}"####,
+    );
+    assert!(html.as_str().contains("p-4"), "carousel slot viewport: {html}");
+    assert!(rendered.contains("p-4"), "carousel template slot viewport: {rendered}");
+    assert!(html.as_str().contains("p-4"), "carousel slot slide: {html}");
+    assert!(rendered.contains("p-4"), "carousel template slot slide: {rendered}");
+}
+
+#[test]
+fn file_slots() {
+    // #region file-slots
+    use cg_component::{Component, File};
+
+    let html = File::new("報價單.pdf", "/files/quote.pdf")
+        .size_bytes(204_800)
+        .mime_type("application/pdf")
+        .slot_class("icon", "size-5")
+        .slot_class("body", "p-4")
+        .render();
+    // #endregion file-slots
+    let rendered = check(
+        "file-slots",
+        &html,
+        r####"{{ cg_file("報價單.pdf", "/files/quote.pdf", size_bytes=204800, mime_type="application/pdf", slots={"icon": "size-5", "body": "p-4"}) }}"####,
+    );
+    assert!(html.as_str().contains("size-5"), "file slot icon: {html}");
+    assert!(rendered.contains("size-5"), "file template slot icon: {rendered}");
+    assert!(html.as_str().contains("p-4"), "file slot body: {html}");
+    assert!(rendered.contains("p-4"), "file template slot body: {rendered}");
+}
+
+#[test]
+fn quote_slots() {
+    // #region quote-slots
+    use cg_component::{Component, Quote};
+
+    let html = Quote::new("簡單就是終極的複雜。")
+        .author("某位設計師")
+        .source("設計筆記", Some("/notes"))
+        .slot_class("mark", "size-5")
+        .slot_class("body", "p-4")
+        .render();
+    // #endregion quote-slots
+    let rendered = check(
+        "quote-slots",
+        &html,
+        r####"{{ cg_quote("簡單就是終極的複雜。", author="某位設計師", source="設計筆記", source_url="/notes", slots={"mark": "size-5", "body": "p-4"}) }}"####,
+    );
+    assert!(html.as_str().contains("size-5"), "quote slot mark: {html}");
+    assert!(rendered.contains("size-5"), "quote template slot mark: {rendered}");
+    assert!(html.as_str().contains("p-4"), "quote slot body: {html}");
+    assert!(rendered.contains("p-4"), "quote template slot body: {rendered}");
+}
+
+#[test]
+fn sound_slots() {
+    // #region sound-slots
+    use cg_component::{Component, Sound};
+
+    let html = Sound::new("/audio/guide.mp3")
+        .label("導覽語音")
+        .slot_class("control", "p-4")
+        .render();
+    // #endregion sound-slots
+    let rendered = check(
+        "sound-slots",
+        &html,
+        r####"{{ cg_sound("/audio/guide.mp3", label="導覽語音", slots={"control": "p-4"}) }}"####,
+    );
+    assert!(html.as_str().contains("p-4"), "sound slot control: {html}");
+    assert!(rendered.contains("p-4"), "sound template slot control: {rendered}");
+}
+
+#[test]
+fn drawer_slots() {
+    // #region drawer-slots
+    use cg_component::{Component, Drawer};
+
+    let html = Drawer::new("filters")
+        .side("right")
+        .title("篩選")
+        .body("篩選條件放這裡")
+        .slot_class("backdrop", "p-4")
+        .slot_class("panel", "p-4")
+        .render();
+    // #endregion drawer-slots
+    let rendered = check(
+        "drawer-slots",
+        &html,
+        r####"{{ cg_drawer("filters", side="right", title="篩選", body="篩選條件放這裡", slots={"backdrop": "p-4", "panel": "p-4"}) }}"####,
+    );
+    assert!(html.as_str().contains("p-4"), "drawer slot backdrop: {html}");
+    assert!(rendered.contains("p-4"), "drawer template slot backdrop: {rendered}");
+    assert!(html.as_str().contains("p-4"), "drawer slot panel: {html}");
+    assert!(rendered.contains("p-4"), "drawer template slot panel: {rendered}");
+}
+
+#[test]
+fn modal_slots() {
+    // #region modal-slots
+    use cg_component::{Component, Modal};
+
+    let html = Modal::new("confirm")
+        .title("確認刪除")
+        .body("確定要刪除這筆資料嗎？")
+        .slot_class("backdrop", "p-4")
+        .slot_class("panel", "p-4")
+        .render();
+    // #endregion modal-slots
+    let rendered = check(
+        "modal-slots",
+        &html,
+        r####"{{ cg_modal("confirm", title="確認刪除", body="確定要刪除這筆資料嗎？", slots={"backdrop": "p-4", "panel": "p-4"}) }}"####,
+    );
+    assert!(html.as_str().contains("p-4"), "modal slot backdrop: {html}");
+    assert!(rendered.contains("p-4"), "modal template slot backdrop: {rendered}");
+    assert!(html.as_str().contains("p-4"), "modal slot panel: {html}");
+    assert!(rendered.contains("p-4"), "modal template slot panel: {rendered}");
+}
+
+#[test]
+fn popover_slots() {
+    // #region popover-slots
+    use cg_component::{Button, Component, Popover};
+
+    let html = Popover::new(Button::new("說明"), "這是說明內容")
+        .title("提示")
+        .placement("bottom", "start")
+        .slot_class("panel", "p-4")
+        .slot_class("header", "p-4")
+        .render();
+    // #endregion popover-slots
+    let rendered = check(
+        "popover-slots",
+        &html,
+        r####"{{ cg_popover(cg_button("說明"), "這是說明內容", title="提示", slots={"panel": "p-4", "header": "p-4"}) }}"####,
+    );
+    assert!(html.as_str().contains("p-4"), "popover slot panel: {html}");
+    assert!(rendered.contains("p-4"), "popover template slot panel: {rendered}");
+    assert!(html.as_str().contains("p-4"), "popover slot header: {html}");
+    assert!(rendered.contains("p-4"), "popover template slot header: {rendered}");
+}
+
+#[test]
+fn tooltip_slots() {
+    // #region tooltip-slots
+    use cg_component::{Button, Component, Tooltip};
+
+    let html = Tooltip::new(Button::new("?"), "點我看說明")
+        .placement("top")
+        .slot_class("bubble", "p-4")
+        .render();
+    // #endregion tooltip-slots
+    let rendered = check(
+        "tooltip-slots",
+        &html,
+        r####"{{ cg_tooltip(cg_button("?"), "點我看說明", placement="top", slots={"bubble": "p-4"}) }}"####,
+    );
+    assert!(html.as_str().contains("p-4"), "tooltip slot bubble: {html}");
+    assert!(rendered.contains("p-4"), "tooltip template slot bubble: {rendered}");
+}
+
+#[test]
+fn page_slots() {
+    // #region page-slots
+    use cg_component::{Badge, Button, Component, Page, Schema};
+
+    let html = Page::new("使用者")
+        .schemas([
+            Schema::entries().push(Badge::new("3 位使用者")),
+            Schema::actions().push((Button::new("新增"), Button::new("匯出"))),
+        ])
+        .slot_class("header", "p-4")
+        .slot_class("title", "text-lg font-semibold")
+        .render();
+    // #endregion page-slots
+    let rendered = check(
+        "page-slots",
+        &html,
+        r####"{{ cg_page(title="使用者", schemas=[cg_schema(items=[cg_badge("3 位使用者")])], slots={"header": "p-4", "title": "text-lg font-semibold"}) }}"####,
+    );
+    assert!(html.as_str().contains("p-4"), "page slot header: {html}");
+    assert!(rendered.contains("p-4"), "page template slot header: {rendered}");
+    assert!(
+        html.as_str().contains("text-lg font-semibold"),
+        "page slot title: {html}"
+    );
+    assert!(
+        rendered.contains("text-lg font-semibold"),
+        "page template slot title: {rendered}"
+    );
+}
+
+#[test]
+fn cluster_slots() {
+    // #region cluster-slots
+    use cg_component::{Badge, Cluster, Component, Page, Schema};
+
+    let html = Cluster::new("後台")
+        .page(Page::new("使用者").schema(Schema::entries().push(Badge::new("3 位使用者"))))
+        .page(Page::new("設定"))
+        .active_page("使用者")
+        .slot_class("header", "p-4")
+        .slot_class("title", "text-lg font-semibold")
+        .render();
+    // #endregion cluster-slots
+    let rendered = check(
+        "cluster-slots",
+        &html,
+        r####"{{ cg_cluster(label="後台", pages=[{"title": "使用者"}, {"title": "設定"}], active="使用者", slots={"header": "p-4", "title": "text-lg font-semibold"}) }}"####,
+    );
+    assert!(html.as_str().contains("p-4"), "cluster slot header: {html}");
+    assert!(rendered.contains("p-4"), "cluster template slot header: {rendered}");
+    assert!(
+        html.as_str().contains("text-lg font-semibold"),
+        "cluster slot title: {html}"
+    );
+    assert!(
+        rendered.contains("text-lg font-semibold"),
+        "cluster template slot title: {rendered}"
+    );
+}
+
+#[test]
+fn field_set_slots() {
+    // #region field-set-slots
+    use cg_component::{Component, FieldSet, TextInput};
+
+    let html = FieldSet::new("聯絡方式")
+        .push(TextInput::new("email", "Email"))
+        .slot_class("legend", "text-lg font-semibold")
+        .slot_class("content", "p-4")
+        .render();
+    // #endregion field-set-slots
+    let rendered = check(
+        "field-set-slots",
+        &html,
+        r####"{{ cg_field_set("聯絡方式", items=[cg_text_input("email", label="Email")], slots={"legend": "text-lg font-semibold", "content": "p-4"}) }}"####,
+    );
+    assert!(
+        html.as_str().contains("text-lg font-semibold"),
+        "field-set slot legend: {html}"
+    );
+    assert!(
+        rendered.contains("text-lg font-semibold"),
+        "field-set template slot legend: {rendered}"
+    );
+    assert!(html.as_str().contains("p-4"), "field-set slot content: {html}");
+    assert!(rendered.contains("p-4"), "field-set template slot content: {rendered}");
+}
+
+#[test]
+fn footer_slots() {
+    // #region footer-slots
+    use cg_component::{Component, Footer};
+
+    let html = Footer::new()
+        .copyright("© 2026 Example")
+        .slot_class("bottom", "p-4")
+        .slot_class("copyright", "text-sm text-gray-500")
+        .render();
+    // #endregion footer-slots
+    let rendered = check(
+        "footer-slots",
+        &html,
+        r####"{{ cg_footer(copyright="© 2026 Example", slots={"bottom": "p-4", "copyright": "text-sm text-gray-500"}) }}"####,
+    );
+    assert!(html.as_str().contains("p-4"), "footer slot bottom: {html}");
+    assert!(rendered.contains("p-4"), "footer template slot bottom: {rendered}");
+    assert!(
+        html.as_str().contains("text-sm text-gray-500"),
+        "footer slot copyright: {html}"
+    );
+    assert!(
+        rendered.contains("text-sm text-gray-500"),
+        "footer template slot copyright: {rendered}"
+    );
+}
+
+#[test]
+fn header_slots() {
+    // #region header-slots
+    use cg_component::{Component, Header};
+
+    let html = Header::new()
+        .brand("Example", Some("/"))
+        .sticky(true)
+        .slot_class("inner", "p-4")
+        .slot_class("brand", "p-4")
+        .render();
+    // #endregion header-slots
+    let rendered = check(
+        "header-slots",
+        &html,
+        r####"{{ cg_header(brand="Example", brand_url="/", sticky=true, slots={"inner": "p-4", "brand": "p-4"}) }}"####,
+    );
+    assert!(html.as_str().contains("p-4"), "header slot inner: {html}");
+    assert!(rendered.contains("p-4"), "header template slot inner: {rendered}");
+    assert!(html.as_str().contains("p-4"), "header slot brand: {html}");
+    assert!(rendered.contains("p-4"), "header template slot brand: {rendered}");
+}
+
+#[test]
+fn hero_slots() {
+    // #region hero-slots
+    use cg_component::{Component, Hero};
+
+    let html = Hero::new("歡迎")
+        .eyebrow("新功能")
+        .description("用後端物件拼出介面。")
+        .slot_class("content", "p-4")
+        .slot_class("eyebrow", "p-4")
+        .render();
+    // #endregion hero-slots
+    let rendered = check(
+        "hero-slots",
+        &html,
+        r####"{{ cg_hero("歡迎", eyebrow="新功能", description="用後端物件拼出介面。", slots={"content": "p-4", "eyebrow": "p-4"}) }}"####,
+    );
+    assert!(html.as_str().contains("p-4"), "hero slot content: {html}");
+    assert!(rendered.contains("p-4"), "hero template slot content: {rendered}");
+    assert!(html.as_str().contains("p-4"), "hero slot eyebrow: {html}");
+    assert!(rendered.contains("p-4"), "hero template slot eyebrow: {rendered}");
+}
+
+#[test]
+fn card_call_block() {
+    let html = Html::raw(String::from("call block"));
+    let rendered = check(
+        "card-call",
+        &html,
+        r####"{% call cg_card(title="方案") %}
+    <p>適合小型團隊</p>
+    {{ cg_badge("熱門", color="success") }}
+    {% call cg_slot("actions") %}
+        {{ cg_button("選擇方案") }}
+    {% endcall %}
+{% endcall %}"####,
+    );
+    assert!(!rendered.contains("{% call"), "card: {rendered}");
+    assert!(rendered.contains("__actions"), "card actions: {rendered}");
+}
+
+#[test]
+fn modal_call_block() {
+    let html = Html::raw(String::from("call block"));
+    let rendered = check(
+        "modal-call",
+        &html,
+        r####"{% call cg_modal("confirm-delete", title="刪除訂單") %}
+    <p>刪除後無法復原。</p>
+    {{ cg_text_input("reason", label="原因") }}
+    {% call cg_slot("footer") %}
+        {{ cg_button("取消", variant="ghost", closes="confirm-delete") }}
+        {{ cg_button("刪除", color="danger") }}
+    {% endcall %}
+{% endcall %}"####,
+    );
+    assert!(!rendered.contains("{% call"), "modal: {rendered}");
+    assert!(rendered.contains("cg-modal-foot"), "modal footer: {rendered}");
+}
+
+#[test]
+fn drawer_call_block() {
+    let html = Html::raw(String::from("call block"));
+    let rendered = check(
+        "drawer-call",
+        &html,
+        r####"{% call cg_drawer("filters", side="right", title="篩選") %}
+    {{ cg_text_input("q", label="關鍵字") }}
+    {{ cg_date_input("from", label="開始日期") }}
+    {% call cg_slot("footer") %}
+        {{ cg_button("套用", type="submit") }}
+    {% endcall %}
+{% endcall %}"####,
+    );
+    assert!(!rendered.contains("{% call"), "drawer: {rendered}");
+    assert!(rendered.contains("cg-modal-foot"), "drawer footer: {rendered}");
+}
+
+#[test]
+fn alert_call_block() {
+    let html = Html::raw(String::from("call block"));
+    let rendered = check(
+        "alert-call",
+        &html,
+        r####"{% call cg_alert(title="已儲存", type="success") %}
+    變更已套用到 <strong>3</strong> 筆訂單。
+    {% call cg_slot("actions") %}
+        {{ cg_button("復原", variant="ghost", size="sm") }}
+    {% endcall %}
+{% endcall %}"####,
+    );
+    assert!(!rendered.contains("{% call"), "alert: {rendered}");
+    assert!(rendered.contains("__actions"), "alert actions: {rendered}");
+}
+
+#[test]
+fn callout_call_block() {
+    let html = Html::raw(String::from("call block"));
+    let rendered = check(
+        "callout-call",
+        &html,
+        r####"{% call cg_callout(title="提示", type="info") %}
+    匯入前請先確認欄位對應。
+    {% call cg_slot("actions") %}
+        {{ cg_link("看說明", "/docs/import") }}
+    {% endcall %}
+{% endcall %}"####,
+    );
+    assert!(!rendered.contains("{% call"), "callout: {rendered}");
+    assert!(rendered.contains("__actions"), "callout actions: {rendered}");
+}
+
+#[test]
+fn popover_call_block() {
+    let html = Html::raw(String::from("call block"));
+    let rendered = check(
+        "popover-call",
+        &html,
+        r####"{% call cg_popover(cg_button("說明"), title="運費") %}
+    <p>滿 NT$1,000 免運，離島另計。</p>
+{% endcall %}"####,
+    );
+    assert!(!rendered.contains("{% call"), "popover: {rendered}");
+}
+
+#[test]
+fn field_set_call_block() {
+    let html = Html::raw(String::from("call block"));
+    let rendered = check(
+        "field-set-call",
+        &html,
+        r####"{% call cg_field_set("聯絡方式") %}
+    {{ cg_text_input("phone", label="電話") }}
+    {{ cg_text_input("email", label="電子郵件", type="email") }}
+{% endcall %}"####,
+    );
+    assert!(!rendered.contains("{% call"), "field-set: {rendered}");
+}
+
+#[test]
+fn stack_call_block() {
+    let html = Html::raw(String::from("call block"));
+    let rendered = check(
+        "stack-call",
+        &html,
+        r####"{% call cg_stack(direction="row", gap="sm") %}
+    {{ cg_button("儲存") }}
+    {{ cg_button("取消", variant="ghost") }}
+{% endcall %}"####,
+    );
+    assert!(!rendered.contains("{% call"), "stack: {rendered}");
+}
+
+#[test]
+fn schema_call_block() {
+    let html = Html::raw(String::from("call block"));
+    let rendered = check(
+        "schema-call",
+        &html,
+        r####"{% call cg_schema(kind="form", action="/orders") %}
+    {{ cg_text_input("number", label="訂單編號") }}
+    {{ cg_button("送出", type="submit") }}
+{% endcall %}"####,
+    );
+    assert!(!rendered.contains("{% call"), "schema: {rendered}");
 }

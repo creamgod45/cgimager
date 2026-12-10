@@ -98,4 +98,45 @@ impl Component for FileLibrary {
         let max = self.max_files.max(self.count + 1);
         self.drop.clone().multiple(max).unguarded().write_html(html);
     }
+
+    fn slot_error(&self) -> Option<String> {
+        crate::slots::unknown(self)
+    }
+}
+
+impl crate::Slotted for FileLibrary {
+    const NAME: &'static str = "FileLibrary";
+    const ROOT: &'static str = "cg-filedrop";
+    const SLOTS: &'static [crate::Slot] = &[
+        ("zone", "cg-filedrop-zone"),
+        ("icon", "cg-filedrop-icon"),
+        ("head", "cg-filedrop-head"),
+        ("hint", "cg-filedrop-hint"),
+        ("browse", "cg-filedrop-browse"),
+        ("notice", "cg-filedrop-notice"),
+        ("empty", "cg-filedrop-empty"),
+        ("queue", "cg-filedrop-queue"),
+        ("list", "cg-filedrop-list"),
+        ("foot", "cg-filedrop-foot"),
+    ];
+
+    fn slot_attributes(&self) -> &crate::Attributes {
+        crate::Slotted::slot_attributes(&self.drop)
+    }
+
+    fn slot_attributes_mut(&mut self) -> &mut crate::Attributes {
+        crate::Slotted::slot_attributes_mut(&mut self.drop)
+    }
+}
+
+impl FileLibrary {
+    /// Appends classes (usually Tailwind utilities) to one inner layer; `Self::SLOTS` lists them.
+    ///
+    /// # Panics
+    ///
+    /// Panics when `slot` isn't one of this component's slots.
+    #[must_use]
+    pub fn slot_class(self, slot: &str, classes: &str) -> Self {
+        crate::Slotted::slot_class(self, slot, classes)
+    }
 }

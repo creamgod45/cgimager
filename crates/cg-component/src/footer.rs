@@ -94,6 +94,47 @@ impl Footer {
 
 impl Component for Footer {
     fn write_html(&self, html: &mut String) {
+        let start = html.len();
+        self.write_layers(html);
+        crate::slots::apply(self, html, start);
+    }
+
+    fn slot_error(&self) -> Option<String> {
+        crate::slots::unknown(self)
+    }
+}
+
+impl crate::Slotted for Footer {
+    const NAME: &'static str = "Footer";
+    const ROOT: &'static str = "cg-footer";
+    const SLOTS: &'static [crate::Slot] = &[
+        ("columns", "cg-footer__columns"),
+        ("actions", "cg-footer__actions"),
+        ("bottom", "cg-footer__bottom"),
+        ("copyright", "cg-footer__copyright"),
+    ];
+
+    fn slot_attributes(&self) -> &crate::Attributes {
+        &self.attributes
+    }
+
+    fn slot_attributes_mut(&mut self) -> &mut crate::Attributes {
+        &mut self.attributes
+    }
+}
+
+impl Footer {
+    /// Appends classes (usually Tailwind utilities) to one inner layer; `Self::SLOTS` lists them.
+    ///
+    /// # Panics
+    ///
+    /// Panics when `slot` isn't one of this component's slots.
+    #[must_use]
+    pub fn slot_class(self, slot: &str, classes: &str) -> Self {
+        crate::Slotted::slot_class(self, slot, classes)
+    }
+
+    fn write_layers(&self, html: &mut String) {
         if let Some(copy) = &self.copyright
             && let Some(text) = copy.as_text()
         {

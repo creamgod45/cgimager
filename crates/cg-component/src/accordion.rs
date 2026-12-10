@@ -141,6 +141,48 @@ impl Accordion {
 
 impl Component for Accordion {
     fn write_html(&self, html: &mut String) {
+        let start = html.len();
+        self.write_layers(html);
+        crate::slots::apply(self, html, start);
+    }
+
+    fn slot_error(&self) -> Option<String> {
+        crate::slots::unknown(self)
+    }
+}
+
+impl crate::Slotted for Accordion {
+    const NAME: &'static str = "Accordion";
+    const ROOT: &'static str = "cg-accordion";
+    const SLOTS: &'static [crate::Slot] = &[
+        ("item", "cg-accordion__item"),
+        ("summary", "cg-accordion__summary"),
+        ("label", "cg-accordion__label"),
+        ("indicator", "cg-accordion__indicator"),
+        ("content", "cg-accordion__content"),
+    ];
+
+    fn slot_attributes(&self) -> &crate::Attributes {
+        &self.attributes
+    }
+
+    fn slot_attributes_mut(&mut self) -> &mut crate::Attributes {
+        &mut self.attributes
+    }
+}
+
+impl Accordion {
+    /// Appends classes (usually Tailwind utilities) to one inner layer; `Self::SLOTS` lists them.
+    ///
+    /// # Panics
+    ///
+    /// Panics when `slot` isn't one of this component's slots.
+    #[must_use]
+    pub fn slot_class(self, slot: &str, classes: &str) -> Self {
+        crate::Slotted::slot_class(self, slot, classes)
+    }
+
+    fn write_layers(&self, html: &mut String) {
         let seed = self.items.iter().map(|i| i.key.as_str()).collect::<Vec<_>>().join(",");
         let group_name = self
             .group_name

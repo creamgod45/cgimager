@@ -171,6 +171,51 @@ impl Card {
 
 impl Component for Card {
     fn write_html(&self, html: &mut String) {
+        let start = html.len();
+        self.write_layers(html);
+        crate::slots::apply(self, html, start);
+    }
+
+    fn slot_error(&self) -> Option<String> {
+        crate::slots::unknown(self)
+    }
+}
+
+impl crate::Slotted for Card {
+    const NAME: &'static str = "Card";
+    const ROOT: &'static str = "cg-card";
+    const SLOTS: &'static [crate::Slot] = &[
+        ("image", "cg-card__image"),
+        ("header", "cg-card__header"),
+        ("heading", "cg-card__heading"),
+        ("title", "cg-card__title"),
+        ("description", "cg-card__description"),
+        ("toggle", "cg-card__toggle"),
+        ("content", "cg-card__content"),
+        ("actions", "cg-card__actions"),
+    ];
+
+    fn slot_attributes(&self) -> &crate::Attributes {
+        &self.attributes
+    }
+
+    fn slot_attributes_mut(&mut self) -> &mut crate::Attributes {
+        &mut self.attributes
+    }
+}
+
+impl Card {
+    /// Appends classes (usually Tailwind utilities) to one inner layer; `Self::SLOTS` lists them.
+    ///
+    /// # Panics
+    ///
+    /// Panics when `slot` isn't one of this component's slots.
+    #[must_use]
+    pub fn slot_class(self, slot: &str, classes: &str) -> Self {
+        crate::Slotted::slot_class(self, slot, classes)
+    }
+
+    fn write_layers(&self, html: &mut String) {
         let color_cls = format!("cg-card--{}", self.color);
         let mut attrs = self.attributes.clone();
         let resolved_key = self.key.clone().or_else(|| {

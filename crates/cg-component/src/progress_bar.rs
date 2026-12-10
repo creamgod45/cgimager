@@ -216,6 +216,48 @@ impl ProgressBar {
 
 impl Component for ProgressBar {
     fn write_html(&self, html: &mut String) {
+        let start = html.len();
+        self.write_layers(html);
+        crate::slots::apply(self, html, start);
+    }
+
+    fn slot_error(&self) -> Option<String> {
+        crate::slots::unknown(self)
+    }
+}
+
+impl crate::Slotted for ProgressBar {
+    const NAME: &'static str = "ProgressBar";
+    const ROOT: &'static str = "cg-progress-bar-shell";
+    const SLOTS: &'static [crate::Slot] = &[
+        ("heading", "cg-progress__heading"),
+        ("label", "cg-progress__label"),
+        ("value", "cg-progress__value"),
+        ("track", "cg-progress-bar"),
+        ("fill", "cg-progress-bar__fill"),
+    ];
+
+    fn slot_attributes(&self) -> &crate::Attributes {
+        &self.attributes
+    }
+
+    fn slot_attributes_mut(&mut self) -> &mut crate::Attributes {
+        &mut self.attributes
+    }
+}
+
+impl ProgressBar {
+    /// Appends classes (usually Tailwind utilities) to one inner layer; `Self::SLOTS` lists them.
+    ///
+    /// # Panics
+    ///
+    /// Panics when `slot` isn't one of this component's slots.
+    #[must_use]
+    pub fn slot_class(self, slot: &str, classes: &str) -> Self {
+        crate::Slotted::slot_class(self, slot, classes)
+    }
+
+    fn write_layers(&self, html: &mut String) {
         let data = self.progress.resolve();
         let indeterminate = data.value.is_none();
 

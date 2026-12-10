@@ -79,7 +79,9 @@ impl std::str::FromStr for Allow {
             "render" => Ok(Self::Render),
             "state:read" => Ok(Self::StateRead),
             "state:write" => Ok(Self::StateWrite),
-            _ => Err(format!("renderObject 不認得的權限：{value}")),
+            _ => Err(format!(
+                "renderObject 不認得的權限：{value}；可用：render, state:read, state:write。"
+            )),
         }
     }
 }

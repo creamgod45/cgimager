@@ -188,6 +188,18 @@ impl Link {
         self.attribute("data-linker-bind", value)
     }
 
+    /// Binds one or more Linker calls on this link (`data-linker-bind`, PHP `@linkerBind`).
+    ///
+    /// # Panics
+    ///
+    /// Panics when the list is empty or any binding breaks PHP's `@linkerBind` rules.
+    #[must_use]
+    pub fn linker_bind(self, bindings: impl IntoIterator<Item = impl Into<LinkerCall>>) -> Self {
+        let calls: Vec<LinkerCall> = bindings.into_iter().map(Into::into).collect();
+        let value = LinkerCall::encode_bindings(&calls).unwrap_or_else(|message| panic!("{message}"));
+        self.attribute("data-linker-bind", value)
+    }
+
     #[must_use]
     pub fn attributes(mut self, attributes: Attributes) -> Self {
         self.attributes.merge(attributes);
@@ -216,6 +228,42 @@ impl Link {
 
 impl Component for Link {
     fn write_html(&self, html: &mut String) {
+        let start = html.len();
+        self.write_layers(html);
+        crate::slots::apply(self, html, start);
+    }
+
+    fn slot_error(&self) -> Option<String> {
+        crate::slots::unknown(self)
+    }
+}
+
+impl crate::Slotted for Link {
+    const NAME: &'static str = "Link";
+    const ROOT: &'static str = "cg-link";
+    const SLOTS: &'static [crate::Slot] = &[("label", "cg-action__label"), ("icon", "cg-icon")];
+
+    fn slot_attributes(&self) -> &crate::Attributes {
+        &self.attributes
+    }
+
+    fn slot_attributes_mut(&mut self) -> &mut crate::Attributes {
+        &mut self.attributes
+    }
+}
+
+impl Link {
+    /// Appends classes (usually Tailwind utilities) to one inner layer; `Self::SLOTS` lists them.
+    ///
+    /// # Panics
+    ///
+    /// Panics when `slot` isn't one of this component's slots.
+    #[must_use]
+    pub fn slot_class(self, slot: &str, classes: &str) -> Self {
+        crate::Slotted::slot_class(self, slot, classes)
+    }
+
+    fn write_layers(&self, html: &mut String) {
         assert!(
             safe_link_url(&self.url),
             "Link url 只接受安全的相對、http、https、mailto 或 tel 網址。"

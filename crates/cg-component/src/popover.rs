@@ -205,6 +205,48 @@ pub(crate) fn inject_first_tag_attrs(markup: &str, extra: &str) -> String {
 
 impl Component for Popover {
     fn write_html(&self, html: &mut String) {
+        let start = html.len();
+        self.write_layers(html);
+        crate::slots::apply(self, html, start);
+    }
+
+    fn slot_error(&self) -> Option<String> {
+        crate::slots::unknown(self)
+    }
+}
+
+impl crate::Slotted for Popover {
+    const NAME: &'static str = "Popover";
+    const ROOT: &'static str = "cg-popover-root";
+    const SLOTS: &'static [crate::Slot] = &[
+        ("panel", "cg-popover"),
+        ("header", "cg-popover__header"),
+        ("title", "cg-popover__title"),
+        ("close", "cg-popover__close"),
+        ("content", "cg-popover__content"),
+    ];
+
+    fn slot_attributes(&self) -> &crate::Attributes {
+        &self.attributes
+    }
+
+    fn slot_attributes_mut(&mut self) -> &mut crate::Attributes {
+        &mut self.attributes
+    }
+}
+
+impl Popover {
+    /// Appends classes (usually Tailwind utilities) to one inner layer; `Self::SLOTS` lists them.
+    ///
+    /// # Panics
+    ///
+    /// Panics when `slot` isn't one of this component's slots.
+    #[must_use]
+    pub fn slot_class(self, slot: &str, classes: &str) -> Self {
+        crate::Slotted::slot_class(self, slot, classes)
+    }
+
+    fn write_layers(&self, html: &mut String) {
         let title = self.title.as_ref().filter(|t| !t.is_empty());
         assert!(
             title.is_some() || self.accessible_label.is_some(),

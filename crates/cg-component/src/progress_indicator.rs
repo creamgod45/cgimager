@@ -113,6 +113,47 @@ impl ProgressIndicator {
 
 impl Component for ProgressIndicator {
     fn write_html(&self, html: &mut String) {
+        let start = html.len();
+        self.write_layers(html);
+        crate::slots::apply(self, html, start);
+    }
+
+    fn slot_error(&self) -> Option<String> {
+        crate::slots::unknown(self)
+    }
+}
+
+impl crate::Slotted for ProgressIndicator {
+    const NAME: &'static str = "ProgressIndicator";
+    const ROOT: &'static str = "cg-progress-indicator";
+    const SLOTS: &'static [crate::Slot] = &[
+        ("svg", "cg-progress-indicator__svg"),
+        ("track", "cg-progress-indicator__track"),
+        ("value", "cg-progress-indicator__value"),
+        ("text", "cg-progress-indicator__text"),
+    ];
+
+    fn slot_attributes(&self) -> &crate::Attributes {
+        &self.attributes
+    }
+
+    fn slot_attributes_mut(&mut self) -> &mut crate::Attributes {
+        &mut self.attributes
+    }
+}
+
+impl ProgressIndicator {
+    /// Appends classes (usually Tailwind utilities) to one inner layer; `Self::SLOTS` lists them.
+    ///
+    /// # Panics
+    ///
+    /// Panics when `slot` isn't one of this component's slots.
+    #[must_use]
+    pub fn slot_class(self, slot: &str, classes: &str) -> Self {
+        crate::Slotted::slot_class(self, slot, classes)
+    }
+
+    fn write_layers(&self, html: &mut String) {
         let data = self.progress.resolve();
         let indeterminate = data.value.is_none();
         let color_cls = format!("cg-progress-indicator--{}", self.color);

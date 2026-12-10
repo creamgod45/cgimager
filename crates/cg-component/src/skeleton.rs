@@ -135,6 +135,42 @@ fn validate_css_length(value: &str, property: &str) -> String {
 
 impl Component for Skeleton {
     fn write_html(&self, html: &mut String) {
+        let start = html.len();
+        self.write_layers(html);
+        crate::slots::apply(self, html, start);
+    }
+
+    fn slot_error(&self) -> Option<String> {
+        crate::slots::unknown(self)
+    }
+}
+
+impl crate::Slotted for Skeleton {
+    const NAME: &'static str = "Skeleton";
+    const ROOT: &'static str = "cg-skeleton";
+    const SLOTS: &'static [crate::Slot] = &[("block", "cg-skeleton__block")];
+
+    fn slot_attributes(&self) -> &crate::Attributes {
+        &self.attributes
+    }
+
+    fn slot_attributes_mut(&mut self) -> &mut crate::Attributes {
+        &mut self.attributes
+    }
+}
+
+impl Skeleton {
+    /// Appends classes (usually Tailwind utilities) to one inner layer; `Self::SLOTS` lists them.
+    ///
+    /// # Panics
+    ///
+    /// Panics when `slot` isn't one of this component's slots.
+    #[must_use]
+    pub fn slot_class(self, slot: &str, classes: &str) -> Self {
+        crate::Slotted::slot_class(self, slot, classes)
+    }
+
+    fn write_layers(&self, html: &mut String) {
         assert!(
             self.shape == "text" || self.lines == 1,
             "Skeleton lines 只適用於 text shape。"

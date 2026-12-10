@@ -173,6 +173,50 @@ fn extract_extension(url: &str, name: &Content) -> Option<String> {
 
 impl Component for File {
     fn write_html(&self, html: &mut String) {
+        let start = html.len();
+        self.write_layers(html);
+        crate::slots::apply(self, html, start);
+    }
+
+    fn slot_error(&self) -> Option<String> {
+        crate::slots::unknown(self)
+    }
+}
+
+impl crate::Slotted for File {
+    const NAME: &'static str = "File";
+    const ROOT: &'static str = "cg-file";
+    const SLOTS: &'static [crate::Slot] = &[
+        ("icon", "cg-file__icon"),
+        ("body", "cg-file__body"),
+        ("content", "cg-file__content"),
+        ("name", "cg-file__name"),
+        ("description", "cg-file__description"),
+        ("metadata", "cg-file__metadata"),
+        ("download", "cg-file__download"),
+    ];
+
+    fn slot_attributes(&self) -> &crate::Attributes {
+        &self.attributes
+    }
+
+    fn slot_attributes_mut(&mut self) -> &mut crate::Attributes {
+        &mut self.attributes
+    }
+}
+
+impl File {
+    /// Appends classes (usually Tailwind utilities) to one inner layer; `Self::SLOTS` lists them.
+    ///
+    /// # Panics
+    ///
+    /// Panics when `slot` isn't one of this component's slots.
+    #[must_use]
+    pub fn slot_class(self, slot: &str, classes: &str) -> Self {
+        crate::Slotted::slot_class(self, slot, classes)
+    }
+
+    fn write_layers(&self, html: &mut String) {
         assert!(
             !self.url.is_empty() && safe_http_url(&self.url),
             "File URL 必須是安全的相對、http 或 https 網址。"

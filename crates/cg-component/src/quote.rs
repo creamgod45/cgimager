@@ -91,6 +91,49 @@ impl Quote {
 
 impl Component for Quote {
     fn write_html(&self, html: &mut String) {
+        let start = html.len();
+        self.write_layers(html);
+        crate::slots::apply(self, html, start);
+    }
+
+    fn slot_error(&self) -> Option<String> {
+        crate::slots::unknown(self)
+    }
+}
+
+impl crate::Slotted for Quote {
+    const NAME: &'static str = "Quote";
+    const ROOT: &'static str = "cg-quote";
+    const SLOTS: &'static [crate::Slot] = &[
+        ("mark", "cg-quote__mark"),
+        ("body", "cg-quote__body"),
+        ("content", "cg-quote__content"),
+        ("caption", "cg-quote__caption"),
+        ("author", "cg-quote__author"),
+        ("source", "cg-quote__source"),
+    ];
+
+    fn slot_attributes(&self) -> &crate::Attributes {
+        &self.attributes
+    }
+
+    fn slot_attributes_mut(&mut self) -> &mut crate::Attributes {
+        &mut self.attributes
+    }
+}
+
+impl Quote {
+    /// Appends classes (usually Tailwind utilities) to one inner layer; `Self::SLOTS` lists them.
+    ///
+    /// # Panics
+    ///
+    /// Panics when `slot` isn't one of this component's slots.
+    #[must_use]
+    pub fn slot_class(self, slot: &str, classes: &str) -> Self {
+        crate::Slotted::slot_class(self, slot, classes)
+    }
+
+    fn write_layers(&self, html: &mut String) {
         if let Some(text) = self.content.as_text() {
             assert!(!text.trim().is_empty(), "Quote content 不可為空。");
         }

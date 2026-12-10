@@ -46,6 +46,7 @@ numeric_attribute_values!(i32, i64, u32, u64, usize, f64);
 pub struct Attributes {
     classes: Vec<String>,
     entries: Vec<(String, AttributeValue)>,
+    slots: Vec<(String, String)>,
 }
 
 impl Attributes {
@@ -83,9 +84,36 @@ impl Attributes {
             .extend(classes.into_iter().map(Into::into).filter(|class| !class.is_empty()));
     }
 
+    /// Adds classes to one of the component's inner layers (see [`crate::Slotted`]). The slot
+    /// name is checked when the component is built or rendered, not here.
+    pub fn add_slot_classes(&mut self, slot: &str, classes: &str) {
+        let classes: Vec<&str> = classes.split_whitespace().collect();
+        if classes.is_empty() {
+            return;
+        }
+        match self.slots.iter_mut().find(|(existing, _)| existing == slot) {
+            Some((_, existing)) => {
+                for class in classes {
+                    existing.push(' ');
+                    existing.push_str(class);
+                }
+            }
+            None => self.slots.push((slot.to_owned(), classes.join(" "))),
+        }
+    }
+
+    /// The slot classes added so far, as `(slot, classes)` pairs.
+    #[must_use]
+    pub fn slot_classes(&self) -> &[(String, String)] {
+        &self.slots
+    }
+
     /// Adds another set's classes and attributes; its attributes replace ones with the same name.
     pub fn merge(&mut self, other: Self) {
         self.classes.extend(other.classes);
+        for (slot, classes) in &other.slots {
+            self.add_slot_classes(slot, classes);
+        }
         for (name, value) in other.entries {
             match self.entries.iter_mut().find(|(existing, _)| *existing == name) {
                 Some((_, existing)) => *existing = value,

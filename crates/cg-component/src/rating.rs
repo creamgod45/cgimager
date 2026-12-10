@@ -63,6 +63,54 @@ impl Rating {
 
 impl Component for Rating {
     fn write_html(&self, html: &mut String) {
+        let start = html.len();
+        self.write_layers(html);
+        crate::slots::apply(self, html, start);
+    }
+
+    fn slot_error(&self) -> Option<String> {
+        crate::slots::unknown(self)
+    }
+}
+
+impl crate::Slotted for Rating {
+    const NAME: &'static str = "Rating";
+    const ROOT: &'static str = "";
+    const SLOTS: &'static [crate::Slot] = &[
+        ("field", "cg-field"),
+        ("label", "cg-field__label"),
+        ("required", "cg-field__required"),
+        ("help", "cg-field__help"),
+        ("error", "cg-field__error"),
+        ("row", "cg-rating__row"),
+        ("stars", "cg-rating__stars"),
+        ("star", "cg-rating__star"),
+        ("input", "cg-rating__input"),
+        ("clear", "cg-rating__clear"),
+        ("output", "cg-rating__output"),
+    ];
+
+    fn slot_attributes(&self) -> &crate::Attributes {
+        &self.field.attributes
+    }
+
+    fn slot_attributes_mut(&mut self) -> &mut crate::Attributes {
+        &mut self.field.attributes
+    }
+}
+
+impl Rating {
+    /// Appends classes (usually Tailwind utilities) to one inner layer; `Self::SLOTS` lists them.
+    ///
+    /// # Panics
+    ///
+    /// Panics when `slot` isn't one of this component's slots.
+    #[must_use]
+    pub fn slot_class(self, slot: &str, classes: &str) -> Self {
+        crate::Slotted::slot_class(self, slot, classes)
+    }
+
+    fn write_layers(&self, html: &mut String) {
         // PHP `oldValue()`: after a failed validation, show what the user submitted.
         if let Some(old) = self.field.old_text().and_then(|old| old.parse::<u8>().ok())
             && self.value != Some(old)

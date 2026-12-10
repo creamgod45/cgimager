@@ -77,6 +77,7 @@ mod separator;
 mod skeleton;
 mod skip_link;
 mod slider;
+mod slots;
 mod sound;
 mod spinner;
 mod stack;
@@ -152,6 +153,7 @@ pub use separator::Separator;
 pub use skeleton::Skeleton;
 pub use skip_link::SkipLink;
 pub use slider::Slider;
+pub use slots::{Slot, Slotted};
 pub use sound::{MediaSource, MediaTrack, Sound};
 pub use spinner::Spinner;
 pub use stack::Stack;
@@ -179,6 +181,12 @@ pub trait Component {
         let mut html = String::new();
         self.write_html(&mut html);
         Html::raw(html)
+    }
+
+    /// Why the slot classes given to this component can't apply (an unknown slot name), if so.
+    /// Template functions turn it into an error; see [`Slotted`].
+    fn slot_error(&self) -> Option<String> {
+        None
     }
 }
 

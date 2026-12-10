@@ -128,6 +128,7 @@ pub struct FileDrop {
     rename_explicit: bool,
     locale: Option<String>,
     template: Option<laravel::view::Html>,
+    slots: crate::Attributes,
 }
 
 impl FileDrop {
@@ -163,6 +164,7 @@ impl FileDrop {
             rename_explicit: false,
             locale: None,
             template: None,
+            slots: crate::Attributes::default(),
         }
     }
 
@@ -405,8 +407,55 @@ impl FileDrop {
 }
 
 impl Component for FileDrop {
-    /// The markup of PHP `components/forms/file-drop.blade.php`.
     fn write_html(&self, html: &mut String) {
+        let start = html.len();
+        self.write_layers(html);
+        crate::slots::apply(self, html, start);
+    }
+
+    fn slot_error(&self) -> Option<String> {
+        crate::slots::unknown(self)
+    }
+}
+
+impl crate::Slotted for FileDrop {
+    const NAME: &'static str = "FileDrop";
+    const ROOT: &'static str = "cg-filedrop";
+    const SLOTS: &'static [crate::Slot] = &[
+        ("zone", "cg-filedrop-zone"),
+        ("icon", "cg-filedrop-icon"),
+        ("head", "cg-filedrop-head"),
+        ("hint", "cg-filedrop-hint"),
+        ("browse", "cg-filedrop-browse"),
+        ("notice", "cg-filedrop-notice"),
+        ("empty", "cg-filedrop-empty"),
+        ("queue", "cg-filedrop-queue"),
+        ("list", "cg-filedrop-list"),
+        ("foot", "cg-filedrop-foot"),
+    ];
+
+    fn slot_attributes(&self) -> &crate::Attributes {
+        &self.slots
+    }
+
+    fn slot_attributes_mut(&mut self) -> &mut crate::Attributes {
+        &mut self.slots
+    }
+}
+
+impl FileDrop {
+    /// Appends classes (usually Tailwind utilities) to one inner layer; `Self::SLOTS` lists them.
+    ///
+    /// # Panics
+    ///
+    /// Panics when `slot` isn't one of this component's slots.
+    #[must_use]
+    pub fn slot_class(self, slot: &str, classes: &str) -> Self {
+        crate::Slotted::slot_class(self, slot, classes)
+    }
+
+    /// The markup of PHP `components/forms/file-drop.blade.php`.
+    fn write_layers(&self, html: &mut String) {
         let settings = self.to_json();
         let locale = self.resolved_locale();
         let t = |key: &str| escape(&trans(&locale, key)).into_owned();

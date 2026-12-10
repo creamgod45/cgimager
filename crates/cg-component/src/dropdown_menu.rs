@@ -151,6 +151,46 @@ impl DropdownMenu {
 
 impl Component for DropdownMenu {
     fn write_html(&self, html: &mut String) {
+        let start = html.len();
+        self.write_layers(html);
+        crate::slots::apply(self, html, start);
+    }
+
+    fn slot_error(&self) -> Option<String> {
+        crate::slots::unknown(self)
+    }
+}
+
+impl crate::Slotted for DropdownMenu {
+    const NAME: &'static str = "DropdownMenu";
+    const ROOT: &'static str = "cg-dropdown";
+    const SLOTS: &'static [crate::Slot] = &[
+        ("trigger", "cg-dropdown-trigger"),
+        ("panel", "cg-dropdown__panel"),
+        ("item", "cg-dropdown__item"),
+    ];
+
+    fn slot_attributes(&self) -> &crate::Attributes {
+        &self.attributes
+    }
+
+    fn slot_attributes_mut(&mut self) -> &mut crate::Attributes {
+        &mut self.attributes
+    }
+}
+
+impl DropdownMenu {
+    /// Appends classes (usually Tailwind utilities) to one inner layer; `Self::SLOTS` lists them.
+    ///
+    /// # Panics
+    ///
+    /// Panics when `slot` isn't one of this component's slots.
+    #[must_use]
+    pub fn slot_class(self, slot: &str, classes: &str) -> Self {
+        crate::Slotted::slot_class(self, slot, classes)
+    }
+
+    fn write_layers(&self, html: &mut String) {
         let variant = format!("cg-action--{}", self.variant);
         let color = format!("cg-action--{}", self.color);
         let size = format!("cg-action--{}", self.size);

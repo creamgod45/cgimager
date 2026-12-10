@@ -135,6 +135,46 @@ impl Avatar {
 
 impl Component for Avatar {
     fn write_html(&self, html: &mut String) {
+        let start = html.len();
+        self.write_layers(html);
+        crate::slots::apply(self, html, start);
+    }
+
+    fn slot_error(&self) -> Option<String> {
+        crate::slots::unknown(self)
+    }
+}
+
+impl crate::Slotted for Avatar {
+    const NAME: &'static str = "Avatar";
+    const ROOT: &'static str = "cg-avatar";
+    const SLOTS: &'static [crate::Slot] = &[
+        ("image", "cg-avatar__image"),
+        ("initials", "cg-avatar__initials"),
+        ("status", "cg-avatar__status"),
+    ];
+
+    fn slot_attributes(&self) -> &crate::Attributes {
+        &self.attributes
+    }
+
+    fn slot_attributes_mut(&mut self) -> &mut crate::Attributes {
+        &mut self.attributes
+    }
+}
+
+impl Avatar {
+    /// Appends classes (usually Tailwind utilities) to one inner layer; `Self::SLOTS` lists them.
+    ///
+    /// # Panics
+    ///
+    /// Panics when `slot` isn't one of this component's slots.
+    #[must_use]
+    pub fn slot_class(self, slot: &str, classes: &str) -> Self {
+        crate::Slotted::slot_class(self, slot, classes)
+    }
+
+    fn write_layers(&self, html: &mut String) {
         assert!(!self.name.trim().is_empty(), "Avatar name 必須是非空字串。");
         if let Some(src) = &self.source {
             assert!(

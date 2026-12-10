@@ -113,6 +113,47 @@ impl Header {
 
 impl Component for Header {
     fn write_html(&self, html: &mut String) {
+        let start = html.len();
+        self.write_layers(html);
+        crate::slots::apply(self, html, start);
+    }
+
+    fn slot_error(&self) -> Option<String> {
+        crate::slots::unknown(self)
+    }
+}
+
+impl crate::Slotted for Header {
+    const NAME: &'static str = "Header";
+    const ROOT: &'static str = "cg-header";
+    const SLOTS: &'static [crate::Slot] = &[
+        ("inner", "cg-header__inner"),
+        ("brand", "cg-header__brand"),
+        ("content", "cg-header__content"),
+        ("actions", "cg-header__actions"),
+    ];
+
+    fn slot_attributes(&self) -> &crate::Attributes {
+        &self.attributes
+    }
+
+    fn slot_attributes_mut(&mut self) -> &mut crate::Attributes {
+        &mut self.attributes
+    }
+}
+
+impl Header {
+    /// Appends classes (usually Tailwind utilities) to one inner layer; `Self::SLOTS` lists them.
+    ///
+    /// # Panics
+    ///
+    /// Panics when `slot` isn't one of this component's slots.
+    #[must_use]
+    pub fn slot_class(self, slot: &str, classes: &str) -> Self {
+        crate::Slotted::slot_class(self, slot, classes)
+    }
+
+    fn write_layers(&self, html: &mut String) {
         if let Some(brand) = &self.brand
             && let Some(text) = brand.as_text()
         {

@@ -216,6 +216,47 @@ impl Sound {
 
 impl Component for Sound {
     fn write_html(&self, html: &mut String) {
+        let start = html.len();
+        self.write_layers(html);
+        crate::slots::apply(self, html, start);
+    }
+
+    fn slot_error(&self) -> Option<String> {
+        crate::slots::unknown(self)
+    }
+}
+
+impl crate::Slotted for Sound {
+    const NAME: &'static str = "Sound";
+    const ROOT: &'static str = "cg-sound";
+    const SLOTS: &'static [crate::Slot] = &[
+        ("label", "cg-sound__label"),
+        ("control", "cg-sound__control"),
+        ("transcript", "cg-sound__transcript"),
+        ("transcript-content", "cg-sound__transcript-content"),
+    ];
+
+    fn slot_attributes(&self) -> &crate::Attributes {
+        &self.attributes
+    }
+
+    fn slot_attributes_mut(&mut self) -> &mut crate::Attributes {
+        &mut self.attributes
+    }
+}
+
+impl Sound {
+    /// Appends classes (usually Tailwind utilities) to one inner layer; `Self::SLOTS` lists them.
+    ///
+    /// # Panics
+    ///
+    /// Panics when `slot` isn't one of this component's slots.
+    #[must_use]
+    pub fn slot_class(self, slot: &str, classes: &str) -> Self {
+        crate::Slotted::slot_class(self, slot, classes)
+    }
+
+    fn write_layers(&self, html: &mut String) {
         assert!(!self.label.trim().is_empty(), "Sound accessible label 必須是非空字串。");
         assert!(!self.sources.is_empty(), "Sound 至少需要一個 SoundSource。");
         assert!(

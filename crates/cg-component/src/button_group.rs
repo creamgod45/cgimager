@@ -91,6 +91,42 @@ impl ButtonGroup {
 
 impl Component for ButtonGroup {
     fn write_html(&self, html: &mut String) {
+        let start = html.len();
+        self.write_layers(html);
+        crate::slots::apply(self, html, start);
+    }
+
+    fn slot_error(&self) -> Option<String> {
+        crate::slots::unknown(self)
+    }
+}
+
+impl crate::Slotted for ButtonGroup {
+    const NAME: &'static str = "ButtonGroup";
+    const ROOT: &'static str = "cg-button-group";
+    const SLOTS: &'static [crate::Slot] = &[("button", "cg-action")];
+
+    fn slot_attributes(&self) -> &crate::Attributes {
+        &self.attributes
+    }
+
+    fn slot_attributes_mut(&mut self) -> &mut crate::Attributes {
+        &mut self.attributes
+    }
+}
+
+impl ButtonGroup {
+    /// Appends classes (usually Tailwind utilities) to one inner layer; `Self::SLOTS` lists them.
+    ///
+    /// # Panics
+    ///
+    /// Panics when `slot` isn't one of this component's slots.
+    #[must_use]
+    pub fn slot_class(self, slot: &str, classes: &str) -> Self {
+        crate::Slotted::slot_class(self, slot, classes)
+    }
+
+    fn write_layers(&self, html: &mut String) {
         let orient = format!("cg-button-group--{}", self.orientation);
         let attached = if self.attached { "cg-button-group--attached" } else { "" };
 
