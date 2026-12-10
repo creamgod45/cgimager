@@ -1,7 +1,8 @@
 /* 伺服器端渲染頁面（resources/views）的樣式入口 */
 @import 'tailwindcss';
-@import './cg-component.css';
-@import './filedrop.css';
+/* 元件樣式放在 components layer，slot_class / class 加的 Tailwind utility 才蓋得過它 */
+@import './cg-component.css' layer(components);
+@import './filedrop.css' layer(components);
 
 @source '../views';
 @source '../../src';

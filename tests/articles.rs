@@ -42,7 +42,9 @@ async fn store(owner: &User, args: Value) -> laravel::Result<Value> {
         referer: Some("/dashboard/home".into()),
         locale: None,
     };
-    let Value::Object(args) = args else { panic!("args must be an object") };
+    let Value::Object(args) = args else {
+        panic!("args must be an object")
+    };
     let args: Args = args;
     Ok(Value::Object(Dashboard.call(&context, "store", args).await?.to_json()))
 }
@@ -120,5 +122,38 @@ async fn the_dashboard_puts_the_modal_inside_the_upload_form(app: Application) -
     let modal = html.find(r#"data-modal="createFileForm""#).expect("the modal");
     let form_end = form + html[form..].find("</form>").expect("form closes");
     assert!(form < modal && modal < form_end, "the modal must sit inside the form");
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_files_page_pages_through_the_users_articles(app: Application) -> laravel::Result<()> {
+    let owner = user("taylor@laravel.com").await?;
+    for number in 1..=7 {
+        create!(Article {
+            user_id: owner.id,
+            body: format!("文章 {number}"),
+            permission: Permission::Public,
+            slug: format!("article-{number}"),
+            is_published: true,
+        })
+        .await?;
+    }
+
+    let first = app.get("/dashboard/files").acting_as(&owner).await;
+    first
+        .assert_ok()
+        .assert_see_html(r#"data-component="pagination""#)
+        .assert_see_html(r#"href="/dashboard/files?page=2""#)
+        .assert_see("1–5 / 7")
+        .assert_see("文章 7")
+        .assert_dont_see("文章 2");
+
+    app.get("/dashboard/files?page=2")
+        .acting_as(&owner)
+        .await
+        .assert_ok()
+        .assert_see("6–7 / 7")
+        .assert_see("文章 1")
+        .assert_dont_see("文章 7");
     Ok(())
 }

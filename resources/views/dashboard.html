@@ -19,5 +19,19 @@
             </nav>
         </div>
     </main>
-    <section class="pt-2 px-4 bg-slate-300 min-h-[calc(100vh - 232px)]" {{ panel_attrs }}>{{ page }}</section>
+    <section class="pt-2 px-4 bg-slate-300 min-h-[calc(100vh - 232px)]" {{ panel_attrs }}>
+        <div class="flex items-center-safe justify-end-safe" {{ cg_render_object("filter-schema", allow=["render", "state:read", "state:write"]) }}>
+            {% call cg_drawer("filters", side="right", title="篩選", close_button=true) %}
+                {{ cg_text_input("q", label="關鍵字") }}
+                {{ cg_select("status", label="狀態", options=[{"value": "public", "label": "公開"}, {"value": "private", "label": "私人"}, {"value": "limited_access", "label": "限定公開"}]) }}
+                {{ cg_date_input("from", label="開始日期") }}
+                {% call cg_slot("footer") %}
+                    {{ cg_button("取消", variant="ghost", closes="filters") }}
+                    {{ cg_button("套用", type="submit") }}
+                {% endcall %}
+            {% endcall %}
+            {{ cg_button("過濾器", opens="filters") }}
+        </div>
+        {{ page }}
+    </section>
 {% endblock %}

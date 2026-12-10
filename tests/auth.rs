@@ -19,7 +19,8 @@ async fn registering_logs_in_and_redirects_to_the_dashboard(app: Application) {
         .with_cookies_from(&response)
         .await
         .assert_ok()
-        .assert_see("登入成功")
+        .assert_see(r#"data-linker="dashboard""#)
+        .assert_see("檔案上傳")
         .assert_see(r#"href="/dashboard""#)
         .assert_see(r#"aria-current="page""#)
         .assert_see(r#"data-component="dropdown-menu""#)
@@ -94,7 +95,8 @@ async fn users_log_in_with_their_email(app: Application) -> laravel::Result<()> 
         .with_cookies_from(&response)
         .await
         .assert_ok()
-        .assert_see("登入成功");
+        .assert_see(r#"data-linker="dashboard""#)
+        .assert_see("檔案上傳");
     Ok(())
 }
 

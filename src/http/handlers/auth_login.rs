@@ -20,15 +20,15 @@ pub async fn login() -> laravel::Result<View> {
             .method("POST")
             .action("/login")
             .csrf(Some(&*csrf_token()?.to_string()))
-            .push(&TextInput::new("email", Some(Content::from("Email"))).input_type("email"))
-            .push(&TextInput::new("password", Some(Content::from("Password"))).input_type("password"))
-            .push(&Checkbox::new("remember", "記住登入狀態"))
-            .push(&Button::new("登入").button_type(ButtonType::Submit))
+            .push(TextInput::new("email", Some(Content::from("Email"))).input_type("email"))
+            .push(TextInput::new("password", Some(Content::from("Password"))).input_type("password"))
+            .push(Checkbox::new("remember", "記住登入狀態"))
+            .push(Button::new("登入").button_type(ButtonType::Submit))
             .push_html(Html::raw("<hr>"))
             .push(
-                &Card::new()
+                Card::new()
                     .title("其他選項")
-                    .push(&Link::new("註冊", "/register").color(Color::Success)),
+                    .push(Link::new("註冊", "/register").color(Color::Success)),
             ),
     );
 
@@ -62,19 +62,19 @@ pub async fn register() -> laravel::Result<View> {
             .method("POST")
             .action("/register")
             .csrf(Some(&*csrf_token()?.to_string()))
-            .push(&TextInput::new("username", Some(Content::from("Username"))))
-            .push(&TextInput::new("email", Some(Content::from("Email"))))
-            .push(&TextInput::new("password", Some(Content::from("Password"))).input_type("password"))
+            .push(TextInput::new("username", Some(Content::from("Username"))))
+            .push(TextInput::new("email", Some(Content::from("Email"))))
+            .push(TextInput::new("password", Some(Content::from("Password"))).input_type("password"))
             .push(
-                &TextInput::new("password_confirmation", Some(Content::from("Password confirmed")))
+                TextInput::new("password_confirmation", Some(Content::from("Password confirmed")))
                     .input_type("password"),
             )
-            .push(&Button::new("註冊").button_type(ButtonType::Submit))
+            .push(Button::new("註冊").button_type(ButtonType::Submit))
             .push_html(Html::raw("<hr>"))
             .push(
-                &Card::new()
+                Card::new()
                     .title("其他選項")
-                    .push(&Link::new("登入", "/login").color(Color::Success)),
+                    .push(Link::new("登入", "/login").color(Color::Success)),
             ),
     );
 

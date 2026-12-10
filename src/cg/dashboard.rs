@@ -109,7 +109,11 @@ async fn store(context: &LinkerContext, args: Args) -> laravel::Result<LinkerRes
         .data("article", article.id)
         .then(Action::state_set(SCOPE, MODAL, false))
         .then(Action::reset(None))
-        .then(Action::render_fragment(&format!("#{FILES_TARGET}"), FILES_FRAGMENT, json!({})))
+        .then(Action::render_fragment(
+            &format!("#{FILES_TARGET}"),
+            FILES_FRAGMENT,
+            json!({}),
+        ))
         .then(Action::toast("success", "文章已建立。")))
 }
 
@@ -117,7 +121,10 @@ async fn store(context: &LinkerContext, args: Args) -> laravel::Result<LinkerRes
 /// also goes out as a toast.
 fn invalid<'a>(errors: impl IntoIterator<Item = (&'a str, &'a str)>) -> LinkerResponse {
     let errors: Vec<(&str, &str)> = errors.into_iter().collect();
-    let attachment = errors.iter().find(|(field, _)| *field == "attachments").map(|(_, message)| *message);
+    let attachment = errors
+        .iter()
+        .find(|(field, _)| *field == "attachments")
+        .map(|(_, message)| *message);
     let response = LinkerResponse::validation(errors.iter().copied());
     match attachment {
         Some(message) => response.catch(Action::toast("error", message)),
