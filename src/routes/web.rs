@@ -1,11 +1,16 @@
 use laravel::auth::{Authenticate, RedirectIfAuthenticated};
+use laravel::http::middleware::Throttle;
 use laravel::prelude::*;
 
-use crate::http::handlers::{auth_login, dashboard, welcome};
+use crate::http::handlers::{auth_login, dashboard, telemetry, welcome};
 use crate::models::User;
 
 pub fn routes(route: &mut Router) {
     route.get("/", welcome::show);
+
+    route
+        .post("/telemetry/biometrics", telemetry::store)
+        .middleware(Throttle::per_minute(60));
 
     route.middleware(RedirectIfAuthenticated).group(|route| {
         route.get("/login", auth_login::login);
