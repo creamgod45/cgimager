@@ -19,7 +19,7 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 BUILD=1
-OUT=""
+OUT="./dist"
 
 for argument in "$@"; do
     case "$argument" in
@@ -41,7 +41,8 @@ case "$OUT" in
     /*) ;;
     *) OUT="$PWD/$OUT" ;;
 esac
-BINARY="$ROOT/target/release/cgimager"
+BIN_NAME="$(awk -F'"' '/^name[[:space:]]*=/ { print $2; exit }' "$ROOT/Cargo.toml")"
+BINARY="$ROOT/target/release/${BIN_NAME:-cgimager}"
 
 step() { printf '\n==> %s\n' "$1"; }
 

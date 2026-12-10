@@ -7,7 +7,16 @@ const root = fileURLToPath(new URL('.', import.meta.url));
 
 export default defineConfig({
     lint: {
-        ignorePatterns: ['public/**', 'bootstrap/ssr/**', 'storage/**', 'target/**', 'resources/js/cg/**', 'wiki/**'],
+        ignorePatterns: [
+            'public/**',
+            'dist/**',
+            'bootstrap/ssr/**',
+            'storage/**',
+            'target/**',
+            'resources/js/cg/**',
+            'resources/js/filedrop/**',
+            'wiki/**',
+        ],
         options: { denyWarnings: true, typeAware: true, typeCheck: true },
     },
     fmt: {
@@ -17,10 +26,14 @@ export default defineConfig({
         // Verbatim copies from the PHP repository (scripts/sync-php-assets.py)...
         ignorePatterns: [
             '**/*.md',
+            'dist/**',
             'resources/views/**',
             'resources/css/cg-component.css',
+            'resources/css/filedrop.css',
             'resources/js/cg/**',
+            'resources/js/filedrop/**',
             'resources/js/cg-lang.json',
+            'crates/*/resources/**',
             'wiki/**',
             'crates/*/tests/fixtures/**',
         ],

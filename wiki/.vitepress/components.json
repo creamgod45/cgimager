@@ -1,0 +1,328 @@
+[
+  {
+    "zh": "基礎",
+    "en": "Primitives",
+    "items": [
+      [
+        "components/badge",
+        "Badge"
+      ],
+      [
+        "components/heading",
+        "Heading"
+      ],
+      [
+        "components/icon",
+        "Icon"
+      ],
+      [
+        "components/image",
+        "Image"
+      ],
+      [
+        "components/label",
+        "Label"
+      ],
+      [
+        "components/separator",
+        "Separator"
+      ],
+      [
+        "components/stack",
+        "Stack"
+      ]
+    ]
+  },
+  {
+    "zh": "動作",
+    "en": "Actions",
+    "items": [
+      [
+        "components/button",
+        "Button"
+      ],
+      [
+        "components/button-group",
+        "ButtonGroup"
+      ],
+      [
+        "components/dropdown-menu",
+        "DropdownMenu"
+      ],
+      [
+        "components/link",
+        "Link"
+      ]
+    ]
+  },
+  {
+    "zh": "表單欄位",
+    "en": "Form Fields",
+    "items": [
+      [
+        "components/checkbox",
+        "Checkbox"
+      ],
+      [
+        "components/color-picker",
+        "ColorPicker"
+      ],
+      [
+        "components/combobox",
+        "Combobox"
+      ],
+      [
+        "components/date-input",
+        "DateInput"
+      ],
+      [
+        "components/date-picker",
+        "DatePicker"
+      ],
+      [
+        "components/file-drop",
+        "FileDrop"
+      ],
+      [
+        "components/file-upload",
+        "FileUpload"
+      ],
+      [
+        "components/radio-button",
+        "RadioButton"
+      ],
+      [
+        "components/rating",
+        "Rating"
+      ],
+      [
+        "components/rich-text-editor",
+        "RichTextEditor"
+      ],
+      [
+        "components/search-input",
+        "SearchInput"
+      ],
+      [
+        "components/segmented-control",
+        "SegmentedControl"
+      ],
+      [
+        "components/select",
+        "Select"
+      ],
+      [
+        "components/slider",
+        "Slider"
+      ],
+      [
+        "components/text-area",
+        "TextArea"
+      ],
+      [
+        "components/text-input",
+        "TextInput"
+      ],
+      [
+        "components/toggle",
+        "Toggle"
+      ]
+    ]
+  },
+  {
+    "zh": "資料呈現",
+    "en": "Data",
+    "items": [
+      [
+        "components/accordion",
+        "Accordion"
+      ],
+      [
+        "components/chart",
+        "Chart"
+      ],
+      [
+        "components/item-list",
+        "ItemList"
+      ],
+      [
+        "components/table",
+        "Table"
+      ],
+      [
+        "components/tabs",
+        "Tabs"
+      ],
+      [
+        "components/tree-view",
+        "TreeView"
+      ]
+    ]
+  },
+  {
+    "zh": "回饋",
+    "en": "Feedback",
+    "items": [
+      [
+        "components/alert",
+        "Alert"
+      ],
+      [
+        "components/callout",
+        "Callout"
+      ],
+      [
+        "components/toast",
+        "Toast"
+      ]
+    ]
+  },
+  {
+    "zh": "導覽",
+    "en": "Navigation",
+    "items": [
+      [
+        "components/breadcrumbs",
+        "Breadcrumbs"
+      ],
+      [
+        "components/navigation",
+        "Navigation"
+      ],
+      [
+        "components/pagination",
+        "Pagination"
+      ]
+    ]
+  },
+  {
+    "zh": "狀態",
+    "en": "Status",
+    "items": [
+      [
+        "components/progress-bar",
+        "ProgressBar"
+      ],
+      [
+        "components/progress-indicator",
+        "ProgressIndicator"
+      ],
+      [
+        "components/skeleton",
+        "Skeleton"
+      ],
+      [
+        "components/spinner",
+        "Spinner"
+      ],
+      [
+        "components/stepper",
+        "Stepper"
+      ]
+    ]
+  },
+  {
+    "zh": "內容",
+    "en": "Content",
+    "items": [
+      [
+        "components/avatar",
+        "Avatar"
+      ],
+      [
+        "components/card",
+        "Card"
+      ],
+      [
+        "components/carousel",
+        "Carousel"
+      ],
+      [
+        "components/file",
+        "File"
+      ],
+      [
+        "components/quote",
+        "Quote"
+      ],
+      [
+        "components/sound",
+        "Sound"
+      ],
+      [
+        "components/video",
+        "Video"
+      ]
+    ]
+  },
+  {
+    "zh": "浮層",
+    "en": "Overlays",
+    "items": [
+      [
+        "components/drawer",
+        "Drawer"
+      ],
+      [
+        "components/modal",
+        "Modal"
+      ],
+      [
+        "components/popover",
+        "Popover"
+      ],
+      [
+        "components/tooltip",
+        "Tooltip"
+      ]
+    ]
+  },
+  {
+    "zh": "頁面結構",
+    "en": "Structure",
+    "items": [
+      [
+        "components/cluster",
+        "Cluster"
+      ],
+      [
+        "components/field-set",
+        "FieldSet"
+      ],
+      [
+        "components/footer",
+        "Footer"
+      ],
+      [
+        "components/header",
+        "Header"
+      ],
+      [
+        "components/hero",
+        "Hero"
+      ],
+      [
+        "components/page",
+        "Page"
+      ],
+      [
+        "components/schema",
+        "Schema"
+      ]
+    ]
+  },
+  {
+    "zh": "無障礙",
+    "en": "Accessibility",
+    "items": [
+      [
+        "components/skip-link",
+        "SkipLink"
+      ],
+      [
+        "components/visually-hidden",
+        "VisuallyHidden"
+      ]
+    ]
+  }
+]
