@@ -1,0 +1,6 @@
+[Unit]
+Description=CGImager Application Stack (Web + Workers + Scheduler)
+Wants=cgimager-web.service cgimager-worker@1.service cgimager-scheduler.service
+
+[Install]
+WantedBy=multi-user.target

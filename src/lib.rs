@@ -1,7 +1,7 @@
 mod app;
 pub mod cg;
 pub mod config;
-mod console;
+pub mod console;
 pub mod events;
 pub mod form_requests;
 pub mod http;

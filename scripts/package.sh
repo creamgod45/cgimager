@@ -69,6 +69,10 @@ mv -f "$OUT/server.tmp" "$OUT/server"
 
 rsync -a --delete "$ROOT/resources/views/" "$OUT/resources/views/"
 rsync -a --delete --exclude 'hot' --exclude 'storage' "$ROOT/public/" "$OUT/public/"
+if [[ -d "$ROOT/deploy/systemd" ]]; then
+    mkdir -p "$OUT/systemd"
+    rsync -a --delete "$ROOT/deploy/systemd/" "$OUT/systemd/"
+fi
 
 if [[ ! -f "$OUT/.env" ]]; then
     cp "$ROOT/.env.example" "$OUT/.env"
@@ -90,4 +94,5 @@ echo "views        $(find "$OUT/resources/views" -type f | wc -l | tr -d ' ') fi
 echo "public       $(find "$OUT/public" -type f | wc -l | tr -d ' ') files"
 echo
 echo "Start it from the package directory (relative paths in .env resolve from there):"
-echo "    cd \"$OUT\" && ./server serve"
+echo "    cd \"$OUT\" && ./server serve:all            # Web + Queue Worker + Scheduler"
+echo "    cd \"$OUT\" && ./server serve                # Web only (use systemd/ units for split services)"

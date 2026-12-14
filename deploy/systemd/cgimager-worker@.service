@@ -1,0 +1,20 @@
+[Unit]
+Description=CGImager Queue Worker #%i
+PartOf=cgimager.target
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=www-data
+Group=www-data
+WorkingDirectory=/opt/cgimager
+ExecStart=/opt/cgimager/server queue:work --queue=search,default
+Restart=always
+RestartSec=3
+KillSignal=SIGTERM
+TimeoutStopSec=60
+NoNewPrivileges=true
+
+[Install]
+WantedBy=cgimager.target

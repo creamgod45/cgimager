@@ -1,4 +1,5 @@
 mod inspire;
+pub mod serve_all;
 mod sync_article_fulltext;
 mod sync_file_fulltext;
 
