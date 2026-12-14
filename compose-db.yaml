@@ -2,8 +2,13 @@ name: cgimager
 
 services:
     postgres:
-        image: postgres:19
+        build:
+            context: ./database/postgres
+            args:
+                PG_MAJOR: 19
+        image: cgimager-postgres:19-jieba
         container_name: cgwebframework-postgres
+        command: ['postgres', '-c', 'shared_preload_libraries=pg_jieba']
         environment:
             POSTGRES_DB: '${DB_DATABASE}'
             POSTGRES_USER: '${DB_USERNAME}'
@@ -11,8 +16,9 @@ services:
         ports:
             - '127.0.0.1:5432:5432'
         volumes:
-            # PostgreSQL 18 官方映像的資料目錄為 /var/lib/postgresql（含版本子目錄）
+            # PostgreSQL 18+ 官方映像的資料目錄為 /var/lib/postgresql（含版本子目錄）
             - postgres_data:/var/lib/postgresql
+            - ./database/postgres/init:/docker-entrypoint-initdb.d:ro
         restart: unless-stopped
         healthcheck:
             test: ['CMD-SHELL', 'pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}']
@@ -43,6 +49,21 @@ services:
         healthcheck:
             test: ['CMD-SHELL', 'wget --no-verbose --tries=1 --spider http://127.0.0.1:8123/ping || exit 1']
             interval: 10s
+            timeout: 5s
+            retries: 6
+            start_period: 15s
+
+    markitdown:
+        build:
+            context: ./docker/markitdown
+        image: cgimager-markitdown:latest
+        container_name: cgwebframework-markitdown
+        ports:
+            - '127.0.0.1:8490:8490'
+        restart: unless-stopped
+        healthcheck:
+            test: ['CMD-SHELL', 'python -c "import urllib.request; urllib.request.urlopen(\"http://127.0.0.1:8490/health\")"']
+            interval: 15s
             timeout: 5s
             retries: 6
             start_period: 15s
