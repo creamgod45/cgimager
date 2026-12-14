@@ -213,7 +213,8 @@ pub async fn files(user: &Auth<User>) -> laravel::Result<Page> {
             let mut entry = Card::new().title(article.body.clone());
             for file in article.files().get().await? {
                 entry = match file.r#type.as_str() {
-                    "image" => entry.push(Image::new(article_form::file_url(&file).await?, file.name())),
+                    "image" => entry.push(Image::new(article_form::file_url(&file).await?, file.name())
+                        .attribute("style", "height:300px")),
                     "video" => entry.push(
                         Video::new(article_form::file_url(&file).await?)
                             .attribute("style", "height:300px")
