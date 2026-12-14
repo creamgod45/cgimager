@@ -38,6 +38,7 @@ impl TextInput {
         "week",
         "color",
         "range",
+        "hidden",
     ];
 
     #[must_use]
