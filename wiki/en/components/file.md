@@ -56,6 +56,28 @@ This is the actual output of the Rust example above (indented for reading; the r
 </article>
 ```
 
+## Styling inner layers
+
+`class` (`attrs={"class": …}` in templates) only reaches the root element. To style an inner layer, add Tailwind classes with `slot_class(slot, classes)`, or `slots={slot: classes}` in templates, onto the elements below. Without them the output is exactly the PHP markup.
+
+| Slot | Added to |
+|---|---|
+| `icon` | `<span class="cg-file__icon">` |
+| `body` | `<span class="cg-file__body">` |
+| `content` | `<a class="cg-file__content">` |
+| `name` | `<span class="cg-file__name">` |
+| `description` | `.cg-file__description` (not in the example above) |
+| `metadata` | `<span class="cg-file__metadata">` |
+| `download` | `<span class="cg-file__download">` |
+
+<<< @/../crates/cg-component/tests/wiki_examples.rs#file-slots{rust}
+
+```jinja
+{{ cg_file("報價單.pdf", "/files/quote.pdf", size_bytes=204800, mime_type="application/pdf", slots={"icon": "size-5", "body": "p-4"}) }}
+```
+
+How it works and its caveats: [Template functions & attributes](./templates#styling-inner-layers).
+
 ## Methods
 
 | Method |
@@ -71,4 +93,4 @@ This is the actual output of the Rust example above (indented for reading; the r
 | `.variant(variant: &str)` |
 | `.disabled(disabled: bool)` |
 
-The shared `class` / `attribute` / `attributes` are covered in [Template functions & attributes](./templates).
+The shared `class` / `slot_class` / `attribute` / `attributes` are covered in [Template functions & attributes](./templates).

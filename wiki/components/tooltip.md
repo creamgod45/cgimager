@@ -30,12 +30,28 @@ cg_tooltip(trigger, text, id=, placement=, delay=, offset=, attrs={})
 
 ```html
 <span class="cg-floating-root cg-tooltip-root" data-component="tooltip" data-floating="tooltip" data-floating-placement="top" data-floating-align="center" data-floating-offset="8" data-floating-delay="300">
-  <button class="cg-action cg-button cg-action--solid cg-action--primary cg-action--md" data-component="button" type="button" aria-describedby="cg-tooltip-pBN9roObAu" data-floating-trigger="">
+  <button class="cg-action cg-button cg-action--solid cg-action--primary cg-action--md" data-component="button" type="button" aria-describedby="cg-tooltip-wCOA4KcpG9" data-floating-trigger="">
     <span class="cg-action__label">?</span>
   </button>
-  <span class="cg-tooltip" id="cg-tooltip-pBN9roObAu" role="tooltip" data-floating-panel hidden>點我看說明</span>
+  <span class="cg-tooltip" id="cg-tooltip-wCOA4KcpG9" role="tooltip" data-floating-panel hidden>點我看說明</span>
 </span>
 ```
+
+## 調整內層樣式
+
+`class`（樣板用 `attrs={"class": …}`）只加在根元素。要調整內層，用 `slot_class(插入點, class)`，樣板用 `slots={插入點: class}`，把 Tailwind class 加到下列元素上。沒有設定時，輸出跟 PHP 版完全相同。
+
+| 插入點 | 加在 |
+|---|---|
+| `bubble` | `<span class="cg-tooltip">` |
+
+<<< @/../crates/cg-component/tests/wiki_examples.rs#tooltip-slots{rust}
+
+```jinja
+{{ cg_tooltip(cg_button("?"), "點我看說明", placement="top", slots={"bubble": "p-4"}) }}
+```
+
+運作方式與注意事項見[樣板函式與屬性](./templates#調整內層樣式)。
 
 ## 可用方法
 
@@ -48,4 +64,4 @@ cg_tooltip(trigger, text, id=, placement=, delay=, offset=, attrs={})
 | `.delay(milliseconds: u16)` |
 | `.offset(pixels: u8)` |
 
-共用的 `class` / `attribute` / `attributes` 見[樣板函式與屬性](./templates)。
+共用的 `class` / `slot_class` / `attribute` / `attributes` 見[樣板函式與屬性](./templates)。

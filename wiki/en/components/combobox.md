@@ -51,6 +51,35 @@ This is the actual output of the Rust example above (indented for reading; the r
 </div>
 ```
 
+## Styling inner layers
+
+`class` (`attrs={"class": …}` in templates) only reaches the root element. To style an inner layer, add Tailwind classes with `slot_class(slot, classes)`, or `slots={slot: classes}` in templates, onto the elements below. Without them the output is exactly the PHP markup.
+
+| Slot | Added to |
+|---|---|
+| `field` | `<div class="cg-field">` |
+| `label` | `<label class="cg-field__label">` |
+| `required` | `.cg-field__required` (not in the example above) |
+| `control` | `<input class="cg-field__control">` |
+| `help` | `.cg-field__help` (not in the example above) |
+| `error` | `.cg-field__error` (not in the example above) |
+| `control-wrap` | `<div class="cg-combobox__control-wrap">` |
+| `indicator` | `<span class="cg-combobox__indicator">` |
+| `clear` | `<button class="cg-combobox__clear">` |
+| `listbox` | `<div class="cg-combobox__listbox">` |
+| `option` | `<div class="cg-combobox__option">` |
+| `option-label` | `<span class="cg-combobox__option-label">` |
+| `option-description` | `.cg-combobox__option-description` (not in the example above) |
+| `empty` | `<div class="cg-combobox__empty">` |
+
+<<< @/../crates/cg-component/tests/wiki_examples.rs#combobox-slots{rust}
+
+```jinja
+{{ cg_combobox("city", label="城市", options=[{"value": "tpe", "label": "台北"}, {"value": "khh", "label": "高雄"}], selected="tpe", slots={"field": "mb-6", "label": "text-lg font-semibold"}) }}
+```
+
+How it works and its caveats: [Template functions & attributes](./templates#styling-inner-layers).
+
 ## Validation errors & old input
 
 Back on this page after a failed validation, the field shows its first error from the session on its own (an explicit `.error()` wins), and most fields refill the submitted value. With several forms on a page, use `.error_bag("name")`. See [Validation errors & old input](./form-errors).
@@ -76,4 +105,4 @@ Back on this page after a failed validation, the field shows its first error fro
 | `.keywords(keywords: impl IntoIterator<Item = impl Into<String>>)` |
 | `.disabled(disabled: bool)` |
 
-The shared `class` / `attribute` / `attributes` are covered in [Template functions & attributes](./templates).
+The shared `class` / `slot_class` / `attribute` / `attributes` are covered in [Template functions & attributes](./templates).

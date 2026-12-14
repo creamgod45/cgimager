@@ -39,6 +39,22 @@ cg_skeleton(label="載入中", shape=, animation=, width=, height=, lines=, deco
 </div>
 ```
 
+## 調整內層樣式
+
+`class`（樣板用 `attrs={"class": …}`）只加在根元素。要調整內層，用 `slot_class(插入點, class)`，樣板用 `slots={插入點: class}`，把 Tailwind class 加到下列元素上。沒有設定時，輸出跟 PHP 版完全相同。
+
+| 插入點 | 加在 |
+|---|---|
+| `block` | `<span class="cg-skeleton__block">` |
+
+<<< @/../crates/cg-component/tests/wiki_examples.rs#skeleton-slots{rust}
+
+```jinja
+{{ cg_skeleton(lines=3, slots={"block": "p-4"}) }}
+```
+
+運作方式與注意事項見[樣板函式與屬性](./templates#調整內層樣式)。
+
 ## 可用方法
 
 | 方法 |
@@ -50,4 +66,4 @@ cg_skeleton(label="載入中", shape=, animation=, width=, height=, lines=, deco
 | `.lines(lines: u8)` |
 | `.decorative(decorative: bool)` |
 
-共用的 `class` / `attribute` / `attributes` 見[樣板函式與屬性](./templates)。
+共用的 `class` / `slot_class` / `attribute` / `attributes` 見[樣板函式與屬性](./templates)。

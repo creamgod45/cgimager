@@ -45,6 +45,25 @@ cg_tabs(tabs=[], active=, orientation=, activation=, label=, state_key=, scope=,
 </div>
 ```
 
+## 調整內層樣式
+
+`class`（樣板用 `attrs={"class": …}`）只加在根元素。要調整內層，用 `slot_class(插入點, class)`，樣板用 `slots={插入點: class}`，把 Tailwind class 加到下列元素上。沒有設定時，輸出跟 PHP 版完全相同。
+
+| 插入點 | 加在 |
+|---|---|
+| `list` | `<div class="cg-tabs__list">` |
+| `tab` | `<button class="cg-tabs__tab">` |
+| `panels` | `<div class="cg-tabs__panels">` |
+| `panel` | `<section class="cg-tabs__panel">` |
+
+<<< @/../crates/cg-component/tests/wiki_examples.rs#tabs-slots{rust}
+
+```jinja
+{{ cg_tabs(tabs=[{"key": "overview", "label": "概覽", "content": "概覽內容"}, {"key": "settings", "label": "設定", "content": "設定內容"}], active="overview", slots={"list": "gap-3", "tab": "p-4"}) }}
+```
+
+運作方式與注意事項見[樣板函式與屬性](./templates#調整內層樣式)。
+
 ## 可用方法
 
 | 方法 |
@@ -67,4 +86,4 @@ cg_tabs(tabs=[], active=, orientation=, activation=, label=, state_key=, scope=,
 | `.icon(icon: impl Into<IconInput>)` |
 | `.disabled(disabled: bool)` |
 
-共用的 `class` / `attribute` / `attributes` 見[樣板函式與屬性](./templates)。
+共用的 `class` / `slot_class` / `attribute` / `attributes` 見[樣板函式與屬性](./templates)。

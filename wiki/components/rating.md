@@ -50,6 +50,32 @@ cg_rating(name, label=, max=, value=, show_value=, clearable=, ...)
 </fieldset>
 ```
 
+## 調整內層樣式
+
+`class`（樣板用 `attrs={"class": …}`）只加在根元素。要調整內層，用 `slot_class(插入點, class)`，樣板用 `slots={插入點: class}`，把 Tailwind class 加到下列元素上。沒有設定時，輸出跟 PHP 版完全相同。
+
+| 插入點 | 加在 |
+|---|---|
+| `field` | `<fieldset class="cg-field">` |
+| `label` | `<legend class="cg-field__label">` |
+| `required` | `.cg-field__required` （上方範例沒有輸出這一層） |
+| `help` | `.cg-field__help` （上方範例沒有輸出這一層） |
+| `error` | `.cg-field__error` （上方範例沒有輸出這一層） |
+| `row` | `<div class="cg-rating__row">` |
+| `stars` | `<span class="cg-rating__stars">` |
+| `star` | `<label class="cg-rating__star">` |
+| `input` | `<input class="cg-rating__input">` |
+| `clear` | `<button class="cg-rating__clear">` |
+| `output` | `<output class="cg-rating__output">` |
+
+<<< @/../crates/cg-component/tests/wiki_examples.rs#rating-slots{rust}
+
+```jinja
+{{ cg_rating("score", label="評分", max=5, value=4, slots={"field": "mb-6", "label": "text-lg font-semibold"}) }}
+```
+
+運作方式與注意事項見[樣板函式與屬性](./templates#調整內層樣式)。
+
 ## 驗證錯誤與舊值
 
 驗證失敗導回這頁時，欄位會自己從 session 帶上第一則錯誤訊息（`.error()` 有給就用它），多數欄位也會填回送出的值。同頁多個表單用 `.error_bag("名稱")`。詳見[驗證錯誤與舊值](./form-errors)。
@@ -64,4 +90,4 @@ cg_rating(name, label=, max=, value=, show_value=, clearable=, ...)
 | `.show_value(show: bool)` |
 | `.clearable(clearable: bool)` |
 
-共用的 `class` / `attribute` / `attributes` 見[樣板函式與屬性](./templates)。
+共用的 `class` / `slot_class` / `attribute` / `attributes` 見[樣板函式與屬性](./templates)。

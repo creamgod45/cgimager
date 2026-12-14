@@ -46,6 +46,34 @@ cg_chart(name, type=, label=, title=, subtitle=, height=, category_field=, date_
 </section>
 ```
 
+## 調整內層樣式
+
+`class`（樣板用 `attrs={"class": …}`）只加在根元素。要調整內層，用 `slot_class(插入點, class)`，樣板用 `slots={插入點: class}`，把 Tailwind class 加到下列元素上。沒有設定時，輸出跟 PHP 版完全相同。
+
+| 插入點 | 加在 |
+|---|---|
+| `header` | `<header class="cg-chart__header">` |
+| `title` | `<h3 class="cg-chart__title">` |
+| `subtitle` | `.cg-chart__subtitle` （上方範例沒有輸出這一層） |
+| `toolbar` | `.cg-chart__toolbar` （上方範例沒有輸出這一層） |
+| `group` | `.cg-chart__group` （上方範例沒有輸出這一層） |
+| `button` | `.cg-chart__button` （上方範例沒有輸出這一層） |
+| `menu` | `.cg-chart__menu` （上方範例沒有輸出這一層） |
+| `menu-list` | `.cg-chart__menu-list` （上方範例沒有輸出這一層） |
+| `menu-item` | `.cg-chart__menu-item` （上方範例沒有輸出這一層） |
+| `stage` | `<div class="cg-chart__stage">` |
+| `canvas` | `<div class="cg-chart__canvas">` |
+| `empty` | `<div class="cg-chart__empty">` |
+| `status` | `<div class="cg-chart__status">` |
+
+<<< @/../crates/cg-component/tests/wiki_examples.rs#chart-slots{rust}
+
+```jinja
+{{ cg_chart("sales", type="column", title="月營收", category_field="month", series=[{"field": "amount", "label": "營收"}], data=[{"month": "1 月", "amount": 120}, {"month": "2 月", "amount": 180}], slots={"header": "p-4", "title": "text-lg font-semibold"}) }}
+```
+
+運作方式與注意事項見[樣板函式與屬性](./templates#調整內層樣式)。
+
 ## 可用方法
 
 | 方法 |
@@ -79,4 +107,4 @@ cg_chart(name, type=, label=, title=, subtitle=, height=, category_field=, date_
 | `.color(color: impl Into<String>)` |
 | `.y2()` |
 
-共用的 `class` / `attribute` / `attributes` 見[樣板函式與屬性](./templates)。
+共用的 `class` / `slot_class` / `attribute` / `attributes` 見[樣板函式與屬性](./templates)。

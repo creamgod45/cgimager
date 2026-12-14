@@ -121,9 +121,37 @@ let step = args.get("step").and_then(|v| v.as_str()?.parse::<i64>().ok().or(v.as
 
 ## 一個元素掛多組觸發：`data-linker-bind`
 
-「打字時預查、離開欄位才送出」兩個時機要走不同方法。PHP 用 `@linkerBind`；Rust 用 `linker::bind`，它檢查 key 之後回傳屬性名與值：
+「打字時預查、離開欄位才送出」兩個時機要走不同方法。PHP 用 `@linkerBind`；Rust 可以在樣板用 `cg_linker_bind`、在表單或按鈕元件上用 `.linker_bind([...])`（或 `.linker_call(...)`），也可以用低階的 `linker::bind`：
+
+```jinja
+{# 樣板直接掛在任意元素上 #}
+<input name="keyword"{{ cg_linker_bind([
+    {"on": "input", "call": "preview", "debounce": 300, "args": "keyword"},
+    {"on": "blur",  "call": "commit",  "args": "form"},
+]) }}>
+
+{# 或直接傳給表單／按鈕樣板函式 #}
+{{ cg_text_input("keyword", label="關鍵字", linker_bind=[
+    {"on": "input", "call": "preview", "debounce": 300, "args": "keyword"},
+    {"on": "blur",  "call": "commit",  "args": "form"},
+]) }}
+```
 
 ```rust
+// Rust builder（所有表單元件、Button、Link 皆支援）
+TextInput::new("keyword", "關鍵字").linker_bind([
+    LinkerCall::new("preview").on("input").debounce(300).args("keyword"),
+    LinkerCall::new("commit").on("blur").args("form"),
+]);
+
+// 單組呼叫也可以用 .linker_call(...)；Select 預設 on="change"
+Select::new("user", "負責人")
+    .options([("1", "Alice")])
+    .linker_call(LinkerCall::new("assign").value("user").extra("ticket", 7));
+```
+
+```rust
+// 或低階 API：檢查 key 後回傳屬性名與值
 let (name, value) = linker::bind(&json!([
     { "on": "input", "call": "preview", "debounce": 300, "args": "keyword" },
     { "on": "blur",  "call": "commit",  "args": "form" },

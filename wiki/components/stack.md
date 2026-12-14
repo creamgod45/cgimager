@@ -24,6 +24,21 @@ cg_stack(items=[], direction=, gap=, align=, justify=, wrap=, attrs={})
 
 關於樣板的跳脫、`attrs` 與嚴格參數，見[樣板函式與屬性](./templates)。
 
+## 用 call 區塊放內容
+
+要放很多個元件時，可以把內容直接寫在 `{% call %}…{% endcall %}` 區塊裡，輸出跟用參數傳入相同。
+
+```jinja
+{% call cg_stack(direction="row", gap="sm") %}
+    {{ cg_button("儲存") }}
+    {{ cg_button("取消", variant="ghost") }}
+{% endcall %}
+```
+
+這個元件沒有具名 slot，區塊內容全部放進主要內容。
+
+規則與注意事項見[樣板函式與屬性](./templates#用-call-區塊放內容)。
+
 ## 輸出
 
 以下是上面 Rust 範例的實際輸出（為了好讀加了縮排，實際輸出沒有換行）。
@@ -39,6 +54,10 @@ cg_stack(items=[], direction=, gap=, align=, justify=, wrap=, attrs={})
 </div>
 ```
 
+## 調整內層樣式
+
+這個元件只有一層，用 `class`（樣板用 `attrs={"class": …}`）加 Tailwind class 即可。
+
 ## 可用方法
 
 | 方法 |
@@ -53,4 +72,4 @@ cg_stack(items=[], direction=, gap=, align=, justify=, wrap=, attrs={})
 | `.justify(justify: &str)` |
 | `.wrap(wrap: bool)` |
 
-共用的 `class` / `attribute` / `attributes` 見[樣板函式與屬性](./templates)。
+共用的 `class` / `slot_class` / `attribute` / `attributes` 見[樣板函式與屬性](./templates)。

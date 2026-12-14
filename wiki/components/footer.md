@@ -36,6 +36,25 @@ cg_footer(copyright=, variant=, bordered=, attrs={})
 </footer>
 ```
 
+## 調整內層樣式
+
+`class`（樣板用 `attrs={"class": …}`）只加在根元素。要調整內層，用 `slot_class(插入點, class)`，樣板用 `slots={插入點: class}`，把 Tailwind class 加到下列元素上。沒有設定時，輸出跟 PHP 版完全相同。
+
+| 插入點 | 加在 |
+|---|---|
+| `columns` | `.cg-footer__columns` （上方範例沒有輸出這一層） |
+| `actions` | `.cg-footer__actions` （上方範例沒有輸出這一層） |
+| `bottom` | `<div class="cg-footer__bottom">` |
+| `copyright` | `<div class="cg-footer__copyright">` |
+
+<<< @/../crates/cg-component/tests/wiki_examples.rs#footer-slots{rust}
+
+```jinja
+{{ cg_footer(copyright="© 2026 Example", slots={"bottom": "p-4", "copyright": "text-sm text-gray-500"}) }}
+```
+
+運作方式與注意事項見[樣板函式與屬性](./templates#調整內層樣式)。
+
 ## 可用方法
 
 | 方法 |
@@ -47,4 +66,4 @@ cg_footer(copyright=, variant=, bordered=, attrs={})
 | `.variant(variant: &str)` |
 | `.bordered(bordered: bool)` |
 
-共用的 `class` / `attribute` / `attributes` 見[樣板函式與屬性](./templates)。
+共用的 `class` / `slot_class` / `attribute` / `attributes` 見[樣板函式與屬性](./templates)。

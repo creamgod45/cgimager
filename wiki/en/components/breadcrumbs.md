@@ -46,6 +46,26 @@ This is the actual output of the Rust example above (indented for reading; the r
 </nav>
 ```
 
+## Styling inner layers
+
+`class` (`attrs={"class": …}` in templates) only reaches the root element. To style an inner layer, add Tailwind classes with `slot_class(slot, classes)`, or `slots={slot: classes}` in templates, onto the elements below. Without them the output is exactly the PHP markup.
+
+| Slot | Added to |
+|---|---|
+| `list` | `<ol class="cg-breadcrumbs__list">` |
+| `item` | `<li class="cg-breadcrumbs__item">` |
+| `link` | `<a class="cg-breadcrumbs__link">` |
+| `current` | `<span class="cg-breadcrumbs__current">` |
+| `separator` | `<span class="cg-breadcrumbs__separator">` |
+
+<<< @/../crates/cg-component/tests/wiki_examples.rs#breadcrumbs-slots{rust}
+
+```jinja
+{{ cg_breadcrumbs(items=[{"key": "home", "label": "首頁", "url": "/"}, {"key": "orders", "label": "訂單", "current": true}], slots={"list": "gap-3", "item": "p-4"}) }}
+```
+
+How it works and its caveats: [Template functions & attributes](./templates#styling-inner-layers).
+
 ## Methods
 
 | Method |
@@ -65,4 +85,4 @@ This is the actual output of the Rust example above (indented for reading; the r
 | `.icon(icon: impl Into<IconInput>)` |
 | `.current(current: bool)` |
 
-The shared `class` / `attribute` / `attributes` are covered in [Template functions & attributes](./templates).
+The shared `class` / `slot_class` / `attribute` / `attributes` are covered in [Template functions & attributes](./templates).

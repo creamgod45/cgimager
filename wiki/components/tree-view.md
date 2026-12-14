@@ -52,6 +52,29 @@ cg_tree_view(nodes=[], label=, selection=, selected=, expanded=, scope=, attrs={
 </div>
 ```
 
+## 調整內層樣式
+
+`class`（樣板用 `attrs={"class": …}`）只加在根元素。要調整內層，用 `slot_class(插入點, class)`，樣板用 `slots={插入點: class}`，把 Tailwind class 加到下列元素上。沒有設定時，輸出跟 PHP 版完全相同。
+
+| 插入點 | 加在 |
+|---|---|
+| `tree` | `<ul class="cg-tree">` |
+| `group` | `<ul class="cg-tree__group">` |
+| `item` | `<li class="cg-tree__item">` |
+| `row` | `<div class="cg-tree__row">` |
+| `toggle` | `<button class="cg-tree__toggle">` |
+| `spacer` | `<span class="cg-tree__spacer">` |
+| `label` | `<span class="cg-tree__label">` |
+| `description` | `.cg-tree__description` （上方範例沒有輸出這一層） |
+
+<<< @/../crates/cg-component/tests/wiki_examples.rs#tree-view-slots{rust}
+
+```jinja
+{{ cg_tree_view(nodes=[{"key": "src", "label": "src", "expanded": true, "children": [{"key": "main", "label": "main.rs"}]}], slots={"tree": "p-4", "group": "gap-3"}) }}
+```
+
+運作方式與注意事項見[樣板函式與屬性](./templates#調整內層樣式)。
+
 ## 可用方法
 
 | 方法 |
@@ -80,4 +103,4 @@ cg_tree_view(nodes=[], label=, selection=, selected=, expanded=, scope=, attrs={
 | `.push(child: Self)` |
 | `.children(children: impl IntoIterator<Item = Self>)` |
 
-共用的 `class` / `attribute` / `attributes` 見[樣板函式與屬性](./templates)。
+共用的 `class` / `slot_class` / `attribute` / `attributes` 見[樣板函式與屬性](./templates)。

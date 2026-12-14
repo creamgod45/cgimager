@@ -52,6 +52,27 @@ Badge::new("Draft").size(Size::Sm).rounded(false).render();
 - Root class order: `cg-badge`, the color, the size, `cg-badge--rounded`, then your classes.
 - The icon comes before the label and is decorative (`aria-hidden="true"`); the label provides the text.
 
+## Styling inner layers
+
+`class` only reaches the root element; inner layers take Tailwind classes through `slot_class` (`slots` in templates). See [Template functions & attributes](./templates#styling-inner-layers).
+
+| Slot | Added to |
+|---|---|
+| `label` | `<span class="cg-badge__label">` |
+| `icon` | `<svg class="cg-icon">` |
+
+```rust
+let html = Badge::new("Paid")
+    .icon("check")
+    .slot_class("label", "tracking-wide")
+    .slot_class("icon", "text-green-600")
+    .render();
+```
+
+```jinja
+{{ cg_badge("Paid", icon="check", slots={"label": "tracking-wide", "icon": "text-green-600"}) }}
+```
+
 ## With state
 
 Badge has no behavior of its own, but it can display a `data-state-*` value:

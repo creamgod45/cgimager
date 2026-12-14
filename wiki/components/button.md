@@ -28,6 +28,7 @@ Button::new("刪除").disabled(true).name("action").value("delete").render();
 | `.state_set(key, value)` | — | `data-state-set="key=<JSON>"`（PHP `stateSet`） |
 | `.state_toggle(key)` | — | `data-state-toggle="key"` |
 | `.opens_modal(key)` / `.closes_modal(key)` | — | `state_set(key, true / false)` |
+| `.linker_call(LinkerCall 或方法名)` | — | `data-linker-bind`（PHP `linkerCall`），見下方 |
 | `.validate()` | — | 先檢查 PHP 會丟例外的規則，回 `Result<(), String>` |
 | `.class(...)` / `.attribute(...)` / `.attributes(...)` | — | 見[樣板函式與屬性](./templates#attributes) |
 
@@ -40,6 +41,7 @@ Button::new("刪除").disabled(true).name("action").value("delete").render();
 | `icon_only` 沒有 icon | `iconOnly Action 必須設定 icon。` |
 | `icon_only` 沒有純文字的無障礙標籤（label 是 `Html` 又沒給參數，或是空白） | `iconOnly Action 需要純文字 accessible label。` |
 | `state_set` / `state_toggle` 的 key 不合法 | `不合法的 state key [...]` |
+| `linker_call` 的方法名、`on` 或 `confirm` 不合法 | `@linkerBind 第 0 組的 … 不合法：…`（與 PHP 相同） |
 | icon 名稱沒註冊 | `沒有註冊的 Icon [...]` |
 
 資料決定的按鈕（例如 label 來自使用者）先呼叫 `validate()`，失敗時改顯示別的東西，不要讓 handler panic。
@@ -63,7 +65,13 @@ Button::new("刪除").disabled(true).name("action").value("delete").render();
 | `disabled` | 布林 |
 | `type` | `button` / `submit` / `reset` |
 | `name` / `value` | 字串；`value` 給布林時輸出 `1` / `0` |
+| `opens` / `closes` | state key：點了寫入 `true` / `false`（打開、關閉 Modal、Drawer、Popover） |
+| `toggles` | state key：點了反轉布林 |
+| `state_set` | 只有一個 key 的 map，例如 `{"tab": "detail"}` |
+| `linker_call` | 方法名，或 `{call, args, extra, confirm, on, debounce, prevent}` |
 | `attrs` | map |
+
+`opens`、`closes`、`state_set` 都寫 `data-state-set`，同時給兩個以上會報錯。
 
 違反上面那些規則時，樣板函式回樣板錯誤（不會 panic）。
 
@@ -80,6 +88,27 @@ Button::new("刪除").disabled(true).name("action").value("delete").render();
 - 屬性順序：`class`、你加的屬性、`data-component`、`type`、`name`、`value`、`disabled`、`aria-label`。比對 snapshot 時不看屬性順序。
 - icon-only 的 label 仍然在 DOM 裡（`cg-visually-hidden`），螢幕閱讀器讀得到；`aria-label` 也一起輸出。
 
+## 調整內層樣式
+
+`class` 只加在根元素，內層用 `slot_class`（樣板用 `slots`）加 Tailwind class，說明見[樣板函式與屬性](./templates#調整內層樣式)。
+
+| 插入點 | 加在 |
+|---|---|
+| `label` | `<span class="cg-action__label">` |
+| `icon` | `<svg class="cg-icon">` |
+
+```rust
+let html = Button::new("儲存")
+    .icon("check")
+    .slot_class("label", "font-bold")
+    .slot_class("icon", "size-5")
+    .render();
+```
+
+```jinja
+{{ cg_button("儲存", icon="check", slots={"label": "font-bold", "icon": "size-5"}) }}
+```
+
 ## 搭配片段渲染與 Linker
 
 Button 是互動屬性最常掛的地方：
@@ -90,12 +119,15 @@ Button::new("重新整理")
     .variant(Variant::Outline)
     .attributes(runtime::render_trigger("clock", RenderMethod::Components, Some("#clock"), &[]));
 
-// 呼叫 Linker 方法並確認
+// 呼叫 Linker 方法並確認（PHP linkerCall）
 Button::new("歸零")
     .variant(Variant::Ghost)
     .color(Color::Danger)
-    .attribute("data-linker-call", "reset")
-    .attribute("data-linker-confirm", "確定歸零？");
+    .linker_call(LinkerCall::new("reset").confirm("確定歸零？"));
+
+// 帶參數、換事件、防抖
+Button::new("刪除").linker_call(LinkerCall::new("destroy").args("id").extra("from", "list"));
+Button::new("存").linker_call(LinkerCall::new("save").on("dblclick").debounce(300));
 
 // 收整張表單送出（放在送出鈕上）
 Button::new("打招呼")
@@ -104,7 +136,13 @@ Button::new("打招呼")
     .attribute("data-linker-args", "form");
 ```
 
-都取自範例專案的 `src/http/handlers/runtime_demo.rs`。
+`LinkerCall` 的 `args`、`extra`、`confirm`、`on`、`debounce`、`prevent` 和 PHP `linkerCall(...)` 的同名參數一樣，輸出的 JSON 也逐字相同。樣板寫法：
+
+```jinja
+{{ cg_button("刪除", color="danger", linker_call={"call": "destroy", "args": "id", "confirm": "確定要刪除？"}) }}
+```
+
+舊的 `data-linker-call` / `data-linker-confirm` 屬性仍然可用（例子取自 `src/http/handlers/runtime_demo.rs`）。
 
 ## 切換客戶端狀態
 
@@ -115,6 +153,28 @@ Button::new("編輯").opens_modal("editOpen");
 ```
 
 值用 JSON 編碼，瀏覽器讀回來是字串 `"list"`、布林 `true`。要寫進全域 key 就在 key 前面加 `@`。按鈕要在有 `StateWrite` 的 render 物件裡。
+
+## 控制其他互動元件
+
+同一個 render 物件裡，這些元件都訂閱自己的 state key，所以 Button（和 [Link](./link)）寫入那個 key 就能控制它們：
+
+| 元件 | key | 寫入的值 | 例子 |
+|---|---|---|---|
+| [Modal](./modal)、[Drawer](./drawer) | 元件名稱 | `true` / `false` | `opens="newTicket"` / `.opens_modal("newTicket")` |
+| [Popover](./popover) | `.state_key(..)`（預設 `open`） | `true` / `false` | `toggles="help"` |
+| [Tabs](./tabs) | `.state_key(..)`（預設 `activeTab`） | 分頁的 key | `state_set={"activeTab": "detail"}` |
+| [Carousel](./carousel) | `.state_key(..)`（預設 `activeSlide`） | 投影片的 key | `state_set={"activeSlide": "2"}` |
+
+```jinja
+<section{{ cg_render_object("orders", ["state:read", "state:write"]) }}>
+    {{ cg_button("新增訂單", opens="newOrder") }}
+    {{ cg_link("看明細", "#order-tabs", state_set={"activeTab": "detail"}) }}
+    {{ cg_modal("newOrder", title="新增訂單", body=form) }}
+    {{ cg_tabs(...) }}
+</section>
+```
+
+一頁有兩個 Popover 時給不同的 `state_key`，否則預設的 `open` 會讓它們一起開關。
 
 ## 測試
 

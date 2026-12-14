@@ -66,7 +66,7 @@ cargo doc -p cg-component --no-deps --open
 | `cg_component::register(&mut ViewConfig)` | 只要樣板函式、不用 provider 時，在 `.with_views` 裡呼叫 |
 | `cg_component::jinja::add_functions(&mut Environment)` | 對裸的 MiniJinja `Environment` 加入（測試用） |
 
-每個元件都有對應的樣板函式（`cg_badge`、`cg_text_input`、`cg_schema`、`cg_file_drop`…），另外有 `cg_head`、`cg_html_attrs`。見[樣板函式與屬性](/components/templates)。
+每個元件都有對應的樣板函式（`cg_badge`、`cg_text_input`、`cg_schema`、`cg_file_drop`…），另外有 `cg_head`、`cg_html_attrs`、`cg_render_object`。見[樣板函式與屬性](/components/templates)。
 
 ### 表單狀態
 

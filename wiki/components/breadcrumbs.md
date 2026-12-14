@@ -46,6 +46,26 @@ cg_breadcrumbs(items=[], label=, separator=, attrs={})
 </nav>
 ```
 
+## 調整內層樣式
+
+`class`（樣板用 `attrs={"class": …}`）只加在根元素。要調整內層，用 `slot_class(插入點, class)`，樣板用 `slots={插入點: class}`，把 Tailwind class 加到下列元素上。沒有設定時，輸出跟 PHP 版完全相同。
+
+| 插入點 | 加在 |
+|---|---|
+| `list` | `<ol class="cg-breadcrumbs__list">` |
+| `item` | `<li class="cg-breadcrumbs__item">` |
+| `link` | `<a class="cg-breadcrumbs__link">` |
+| `current` | `<span class="cg-breadcrumbs__current">` |
+| `separator` | `<span class="cg-breadcrumbs__separator">` |
+
+<<< @/../crates/cg-component/tests/wiki_examples.rs#breadcrumbs-slots{rust}
+
+```jinja
+{{ cg_breadcrumbs(items=[{"key": "home", "label": "首頁", "url": "/"}, {"key": "orders", "label": "訂單", "current": true}], slots={"list": "gap-3", "item": "p-4"}) }}
+```
+
+運作方式與注意事項見[樣板函式與屬性](./templates#調整內層樣式)。
+
 ## 可用方法
 
 | 方法 |
@@ -65,4 +85,4 @@ cg_breadcrumbs(items=[], label=, separator=, attrs={})
 | `.icon(icon: impl Into<IconInput>)` |
 | `.current(current: bool)` |
 
-共用的 `class` / `attribute` / `attributes` 見[樣板函式與屬性](./templates)。
+共用的 `class` / `slot_class` / `attribute` / `attributes` 見[樣板函式與屬性](./templates)。

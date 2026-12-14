@@ -48,6 +48,28 @@ cg_item_list(items=[], ordered=, start=, spacing=, divided=, label=, attrs={})
 </ul>
 ```
 
+## 調整內層樣式
+
+`class`（樣板用 `attrs={"class": …}`）只加在根元素。要調整內層，用 `slot_class(插入點, class)`，樣板用 `slots={插入點: class}`，把 Tailwind class 加到下列元素上。沒有設定時，輸出跟 PHP 版完全相同。
+
+| 插入點 | 加在 |
+|---|---|
+| `item` | `<li class="cg-list-item">` |
+| `item-icon` | `.cg-list-item__icon` （上方範例沒有輸出這一層） |
+| `item-body` | `<span class="cg-list-item__body">` |
+| `item-content` | `<span class="cg-list-item__content">` |
+| `item-label` | `<span class="cg-list-item__label">` |
+| `item-description` | `<span class="cg-list-item__description">` |
+| `item-meta` | `.cg-list-item__meta` （上方範例沒有輸出這一層） |
+
+<<< @/../crates/cg-component/tests/wiki_examples.rs#item-list-slots{rust}
+
+```jinja
+{{ cg_item_list(items=[{"key": "a", "label": "第一項", "description": "說明文字"}, {"key": "b", "label": "第二項", "url": "/b"}], slots={"item": "p-4", "item-body": "p-4"}) }}
+```
+
+運作方式與注意事項見[樣板函式與屬性](./templates#調整內層樣式)。
+
 ## 可用方法
 
 | 方法 |
@@ -72,4 +94,4 @@ cg_item_list(items=[], ordered=, start=, spacing=, divided=, label=, attrs={})
 | `.current(current: bool)` |
 | `.disabled(disabled: bool)` |
 
-共用的 `class` / `attribute` / `attributes` 見[樣板函式與屬性](./templates)。
+共用的 `class` / `slot_class` / `attribute` / `attributes` 見[樣板函式與屬性](./templates)。

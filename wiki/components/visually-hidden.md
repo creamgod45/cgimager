@@ -32,6 +32,10 @@ cg_visually_hidden(text, tag=, focusable=, attrs={})
 <span class="cg-visually-hidden" data-component="visually-hidden">螢幕閱讀器專用文字</span>
 ```
 
+## 調整內層樣式
+
+這個元件只有一層，用 `class`（樣板用 `attrs={"class": …}`）加 Tailwind class 即可。
+
 ## 可用方法
 
 | 方法 |
@@ -40,4 +44,4 @@ cg_visually_hidden(text, tag=, focusable=, attrs={})
 | `.tag(tag: &str)` |
 | `.focusable(focusable: bool)` |
 
-共用的 `class` / `attribute` / `attributes` 見[樣板函式與屬性](./templates)。
+共用的 `class` / `slot_class` / `attribute` / `attributes` 見[樣板函式與屬性](./templates)。

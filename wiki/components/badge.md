@@ -52,6 +52,27 @@ Badge::new("Draft").size(Size::Sm).rounded(false).render();
 - 根節點的 class 順序：`cg-badge`、顏色、尺寸、`cg-badge--rounded`，接著是你加的 class。
 - icon 在 label 前面，是裝飾性的（`aria-hidden="true"`），文字由 label 提供。
 
+## 調整內層樣式
+
+`class` 只加在根元素，內層用 `slot_class`（樣板用 `slots`）加 Tailwind class，說明見[樣板函式與屬性](./templates#調整內層樣式)。
+
+| 插入點 | 加在 |
+|---|---|
+| `label` | `<span class="cg-badge__label">` |
+| `icon` | `<svg class="cg-icon">` |
+
+```rust
+let html = Badge::new("已付款")
+    .icon("check")
+    .slot_class("label", "tracking-wide")
+    .slot_class("icon", "text-green-600")
+    .render();
+```
+
+```jinja
+{{ cg_badge("已付款", icon="check", slots={"label": "tracking-wide", "icon": "text-green-600"}) }}
+```
+
 ## 搭配狀態
 
 Badge 本身沒有行為，但可以當成 `data-state-*` 的顯示器：

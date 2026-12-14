@@ -28,6 +28,7 @@ Button::new("Delete").disabled(true).name("action").value("delete").render();
 | `.state_set(key, value)` | — | `data-state-set="key=<JSON>"` (PHP `stateSet`) |
 | `.state_toggle(key)` | — | `data-state-toggle="key"` |
 | `.opens_modal(key)` / `.closes_modal(key)` | — | `state_set(key, true / false)` |
+| `.linker_call(LinkerCall or method name)` | — | `data-linker-bind` (PHP `linkerCall`), see below |
 | `.validate()` | — | Checks the rules PHP throws for first; returns `Result<(), String>` |
 | `.class(...)` / `.attribute(...)` / `.attributes(...)` | — | See [Template functions and attributes](./templates#attributes) |
 
@@ -40,6 +41,7 @@ Wherever PHP throws, `render()` runs `validate()` first:
 | `icon_only` without an icon | `iconOnly Action 必須設定 icon。` |
 | `icon_only` without a plain-text accessible label (the label is `Html` with no argument given, or blank) | `iconOnly Action 需要純文字 accessible label。` |
 | An invalid `state_set` / `state_toggle` key | `不合法的 state key [...]` |
+| An invalid `linker_call` method, `on` or `confirm` | `@linkerBind 第 0 組的 … 不合法：…` (same as PHP) |
 | An unregistered icon name | `沒有註冊的 Icon [...]` |
 
 For data-driven buttons (with a label from the user, say), call `validate()` first and show something else if it fails, rather than letting the handler panic.
@@ -63,7 +65,13 @@ For data-driven buttons (with a label from the user, say), call `validate()` fir
 | `disabled` | Boolean |
 | `type` | `button` / `submit` / `reset` |
 | `name` / `value` | Strings; a boolean `value` outputs `1` / `0` |
+| `opens` / `closes` | A state key: clicking writes `true` / `false` (opens or closes a Modal, Drawer, Popover) |
+| `toggles` | A state key: clicking flips the boolean |
+| `state_set` | A map with exactly one key, such as `{"tab": "detail"}` |
+| `linker_call` | A method name, or `{call, args, extra, confirm, on, debounce, prevent}` |
 | `attrs` | A map |
+
+`opens`, `closes` and `state_set` all write `data-state-set`, so giving more than one is an error.
 
 When those rules are broken, the template function returns a template error (it doesn't panic).
 
@@ -80,6 +88,27 @@ When those rules are broken, the template function returns a template error (it 
 - Attribute order: `class`, the attributes you added, `data-component`, `type`, `name`, `value`, `disabled`, `aria-label`. Snapshot comparisons ignore attribute order.
 - The icon-only label is still in the DOM (`cg-visually-hidden`), so screen readers read it; `aria-label` is output too.
 
+## Styling inner layers
+
+`class` only reaches the root element; inner layers take Tailwind classes through `slot_class` (`slots` in templates). See [Template functions & attributes](./templates#styling-inner-layers).
+
+| Slot | Added to |
+|---|---|
+| `label` | `<span class="cg-action__label">` |
+| `icon` | `<svg class="cg-icon">` |
+
+```rust
+let html = Button::new("Save")
+    .icon("check")
+    .slot_class("label", "font-bold")
+    .slot_class("icon", "size-5")
+    .render();
+```
+
+```jinja
+{{ cg_button("Save", icon="check", slots={"label": "font-bold", "icon": "size-5"}) }}
+```
+
 ## With render fragments and Linker
 
 Buttons are where interaction attributes most often go:
@@ -90,21 +119,24 @@ Button::new("Refresh")
     .variant(Variant::Outline)
     .attributes(runtime::render_trigger("clock", RenderMethod::Components, Some("#clock"), &[]));
 
-// call a Linker method, with confirmation
+// call a Linker method, with confirmation (PHP linkerCall)
 Button::new("Reset")
     .variant(Variant::Ghost)
     .color(Color::Danger)
-    .attribute("data-linker-call", "reset")
-    .attribute("data-linker-confirm", "Reset to zero?");
+    .linker_call(LinkerCall::new("reset").confirm("Reset to zero?"));
 
-// submit the whole form (on the submit button)
-Button::new("Say hello")
-    .button_type(ButtonType::Submit)
-    .attribute("data-linker-call", "greet")
-    .attribute("data-linker-args", "form");
+// with arguments, another event, debounce
+Button::new("Delete").linker_call(LinkerCall::new("destroy").args("id").extra("from", "list"));
+Button::new("Save").linker_call(LinkerCall::new("save").on("dblclick").debounce(300));
 ```
 
-All taken from the example project's `src/http/handlers/runtime_demo.rs`.
+`LinkerCall`'s `args`, `extra`, `confirm`, `on`, `debounce` and `prevent` match the parameters of PHP's `linkerCall(...)`, and the JSON it writes is identical. In a template:
+
+```jinja
+{{ cg_button("Delete", color="danger", linker_call={"call": "destroy", "args": "id", "confirm": "Delete this?"}) }}
+```
+
+The older `data-linker-call` / `data-linker-confirm` attributes still work (the examples come from `src/http/handlers/runtime_demo.rs`).
 
 ## Switching client state
 
@@ -115,6 +147,28 @@ Button::new("Edit").opens_modal("editOpen");
 ```
 
 Values are JSON-encoded, so the browser reads back the string `"list"` and the boolean `true`. Prefix the key with `@` to write a global key. The button must be inside a render object with `StateWrite`.
+
+## Controlling other interactive components
+
+Inside one render object, each of these components subscribes to its own state key, so a Button (or a [Link](./link)) that writes that key controls it:
+
+| Component | Key | Value written | Example |
+|---|---|---|---|
+| [Modal](./modal), [Drawer](./drawer) | The component's name | `true` / `false` | `opens="newTicket"` / `.opens_modal("newTicket")` |
+| [Popover](./popover) | `.state_key(..)` (default `open`) | `true` / `false` | `toggles="help"` |
+| [Tabs](./tabs) | `.state_key(..)` (default `activeTab`) | The tab's key | `state_set={"activeTab": "detail"}` |
+| [Carousel](./carousel) | `.state_key(..)` (default `activeSlide`) | The slide's key | `state_set={"activeSlide": "2"}` |
+
+```jinja
+<section{{ cg_render_object("orders", ["state:read", "state:write"]) }}>
+    {{ cg_button("New order", opens="newOrder") }}
+    {{ cg_link("Details", "#order-tabs", state_set={"activeTab": "detail"}) }}
+    {{ cg_modal("newOrder", title="New order", body=form) }}
+    {{ cg_tabs(...) }}
+</section>
+```
+
+With two Popovers on one page, give them different `state_key`s, or the default `open` opens and closes them together.
 
 ## Tests
 

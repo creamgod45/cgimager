@@ -32,6 +32,10 @@ This is the actual output of the Rust example above (indented for reading; the r
 <img class="cg-image cg-image--cover" data-component="image" src="/images/cover.jpg" alt="商品封面" width="640" height="360" loading="lazy" decoding="async">
 ```
 
+## Styling inner layers
+
+This component has a single layer: add Tailwind classes with `class` (`attrs={"class": …}` in templates).
+
 ## Methods
 
 | Method |
@@ -41,4 +45,4 @@ This is the actual output of the Rust example above (indented for reading; the r
 | `.fit(fit: &str)` |
 | `.eager(eager: bool)` |
 
-The shared `class` / `attribute` / `attributes` are covered in [Template functions & attributes](./templates).
+The shared `class` / `slot_class` / `attribute` / `attributes` are covered in [Template functions & attributes](./templates).

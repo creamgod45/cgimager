@@ -32,6 +32,10 @@ This is the actual output of the Rust example above (indented for reading; the r
 <a class="cg-skip-link cg-skip-link--start" data-component="skip-link" data-skip-link="main-content" href="#main-content">跳到主要內容</a>
 ```
 
+## Styling inner layers
+
+This component has a single layer: add Tailwind classes with `class` (`attrs={"class": …}` in templates).
+
 ## Methods
 
 | Method |
@@ -40,4 +44,4 @@ This is the actual output of the Rust example above (indented for reading; the r
 | `.label(label: impl Into<Content>)` |
 | `.position(position: &str)` |
 
-The shared `class` / `attribute` / `attributes` are covered in [Template functions & attributes](./templates).
+The shared `class` / `slot_class` / `attribute` / `attributes` are covered in [Template functions & attributes](./templates).

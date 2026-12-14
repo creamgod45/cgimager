@@ -51,6 +51,10 @@ Button::new("下載").icon(Icon::new("download").size(IconSize::Md))
 
 線條 icon：`stroke="currentColor"`，顏色跟著文字。
 
+## 調整內層樣式
+
+Icon 只有一層，用 `class`（樣板用 `attrs={"class": …}`）加 Tailwind class 即可，例如 `Icon::new("check").class("text-green-600")`。
+
 ## 內建 icon
 
 跟 PHP 的 `IconRegistry::BUILT_INS` 同步，全部 `viewBox="0 0 24 24"`：

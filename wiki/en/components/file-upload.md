@@ -35,6 +35,27 @@ This is the actual output of the Rust example above (indented for reading; the r
 </div>
 ```
 
+## Styling inner layers
+
+`class` (`attrs={"class": …}` in templates) only reaches the root element. To style an inner layer, add Tailwind classes with `slot_class(slot, classes)`, or `slots={slot: classes}` in templates, onto the elements below. Without them the output is exactly the PHP markup.
+
+| Slot | Added to |
+|---|---|
+| `field` | `<div class="cg-field">` |
+| `label` | `<label class="cg-field__label">` |
+| `required` | `.cg-field__required` (not in the example above) |
+| `control` | `<input class="cg-field__control">` |
+| `help` | `.cg-field__help` (not in the example above) |
+| `error` | `.cg-field__error` (not in the example above) |
+
+<<< @/../crates/cg-component/tests/wiki_examples.rs#file-upload-slots{rust}
+
+```jinja
+{{ cg_file_upload("avatar", label="頭像", accept="image/*", max_size_kb=2048, slots={"field": "mb-6", "label": "text-lg font-semibold"}) }}
+```
+
+How it works and its caveats: [Template functions & attributes](./templates#styling-inner-layers).
+
 ## Validation errors & old input
 
 Back on this page after a failed validation, the field shows its first error from the session on its own (an explicit `.error()` wins), and most fields refill the submitted value. With several forms on a page, use `.error_bag("name")`. See [Validation errors & old input](./form-errors).
@@ -50,4 +71,4 @@ Back on this page after a failed validation, the field shows its first error fro
 | `.max_files(max: u32)` |
 | `.max_size_kb(kb: u64)` |
 
-The shared `class` / `attribute` / `attributes` are covered in [Template functions & attributes](./templates).
+The shared `class` / `slot_class` / `attribute` / `attributes` are covered in [Template functions & attributes](./templates).

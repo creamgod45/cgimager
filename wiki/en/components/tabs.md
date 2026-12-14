@@ -45,6 +45,25 @@ This is the actual output of the Rust example above (indented for reading; the r
 </div>
 ```
 
+## Styling inner layers
+
+`class` (`attrs={"class": …}` in templates) only reaches the root element. To style an inner layer, add Tailwind classes with `slot_class(slot, classes)`, or `slots={slot: classes}` in templates, onto the elements below. Without them the output is exactly the PHP markup.
+
+| Slot | Added to |
+|---|---|
+| `list` | `<div class="cg-tabs__list">` |
+| `tab` | `<button class="cg-tabs__tab">` |
+| `panels` | `<div class="cg-tabs__panels">` |
+| `panel` | `<section class="cg-tabs__panel">` |
+
+<<< @/../crates/cg-component/tests/wiki_examples.rs#tabs-slots{rust}
+
+```jinja
+{{ cg_tabs(tabs=[{"key": "overview", "label": "概覽", "content": "概覽內容"}, {"key": "settings", "label": "設定", "content": "設定內容"}], active="overview", slots={"list": "gap-3", "tab": "p-4"}) }}
+```
+
+How it works and its caveats: [Template functions & attributes](./templates#styling-inner-layers).
+
 ## Methods
 
 | Method |
@@ -67,4 +86,4 @@ This is the actual output of the Rust example above (indented for reading; the r
 | `.icon(icon: impl Into<IconInput>)` |
 | `.disabled(disabled: bool)` |
 
-The shared `class` / `attribute` / `attributes` are covered in [Template functions & attributes](./templates).
+The shared `class` / `slot_class` / `attribute` / `attributes` are covered in [Template functions & attributes](./templates).

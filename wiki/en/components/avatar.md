@@ -37,6 +37,24 @@ This is the actual output of the Rust example above (indented for reading; the r
 </span>
 ```
 
+## Styling inner layers
+
+`class` (`attrs={"class": …}` in templates) only reaches the root element. To style an inner layer, add Tailwind classes with `slot_class(slot, classes)`, or `slots={slot: classes}` in templates, onto the elements below. Without them the output is exactly the PHP markup.
+
+| Slot | Added to |
+|---|---|
+| `image` | `.cg-avatar__image` (not in the example above) |
+| `initials` | `<span class="cg-avatar__initials">` |
+| `status` | `<span class="cg-avatar__status">` |
+
+<<< @/../crates/cg-component/tests/wiki_examples.rs#avatar-slots{rust}
+
+```jinja
+{{ cg_avatar("王小明", initials="王", size="lg", status="online", slots={"initials": "p-4", "status": "text-sm text-gray-500"}) }}
+```
+
+How it works and its caveats: [Template functions & attributes](./templates#styling-inner-layers).
+
 ## Methods
 
 | Method |
@@ -50,4 +68,4 @@ This is the actual output of the Rust example above (indented for reading; the r
 | `.eager(eager: bool)` |
 | `.decorative(decorative: bool)` |
 
-The shared `class` / `attribute` / `attributes` are covered in [Template functions & attributes](./templates).
+The shared `class` / `slot_class` / `attribute` / `attributes` are covered in [Template functions & attributes](./templates).

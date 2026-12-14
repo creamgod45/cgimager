@@ -6,12 +6,12 @@ PHP 的 Blade directive 在 Rust 是 handler 裡呼叫的函式，回傳 `Attrib
 
 | PHP | Rust | 作用 |
 |---|---|---|
-| `@renderObject('名稱', [...])` | `runtime::render_object("名稱", &[Allow::…])` | 授權邊界 + 命名空間 |
+| `@renderObject('名稱', [...])` | `runtime::render_object("名稱", &[Allow::…])`；樣板 `{{ cg_render_object("名稱", [...]) }}` | 授權邊界 + 命名空間 |
 | `@renderBlade(Controller::class, 'components', [...], '#target')` | `runtime::render_trigger("名稱", RenderMethod::Components, Some("#target"), &[...])` | 點擊觸發渲染 |
 | `@renderAuto(Controller::class, 'components', [...])` | `runtime::render_auto("名稱", RenderMethod::Components, &[...])` | 載入後自動渲染（元素要有 `id`） |
 | `@renderInline(Controller::class, [...])` | 直接呼叫你的片段函式，把 `Html` 放進樣板 | 伺服器就地渲染 |
 | `@linker('alias')` | `linker::mount::<C, User>(&user, args).await?.html()` | Linker 掛載點 |
-| `@linkerBind([...])` | `linker::bind(&json!([...]))` | 一個元素多組 Linker 觸發 |
+| `@linkerBind([...])` | `linker::bind(&json!([...]))`；元件 `.linker_bind([...])`；樣板 `{{ cg_linker_bind([...]) }}` | 一個元素多組 Linker 觸發 |
 | `@linkerRefSeed('ref', $seed)` | 自己輸出 `<script type="application/json" data-linker-ref-seed="ref">`（[範例](./table-repeat#首屏資料與種子)） | `dom.repeat` 的初始資料 |
 | `SiteEndpoints::headTags()` | `{{ cg_head() }}`（需要 `share_head` middleware） | CSRF、render token、端點 meta |
 | `<html {!! … !!}>` | `<html{{ cg_html_attrs() }}>` | 端點 meta 名稱 |

@@ -44,6 +44,29 @@ This is the actual output of the Rust example above (indented for reading; the r
 </fieldset>
 ```
 
+## Styling inner layers
+
+`class` (`attrs={"class": …}` in templates) only reaches the root element. To style an inner layer, add Tailwind classes with `slot_class(slot, classes)`, or `slots={slot: classes}` in templates, onto the elements below. Without them the output is exactly the PHP markup.
+
+| Slot | Added to |
+|---|---|
+| `field` | `<fieldset class="cg-field">` |
+| `legend` | `<legend class="cg-segmented-control__legend">` |
+| `group` | `<div class="cg-segmented-control__group">` |
+| `option` | `<div class="cg-segmented-control__option">` |
+| `input` | `<input class="cg-segmented-control__input">` |
+| `label` | `<label class="cg-segmented-control__label">` |
+| `help` | `.cg-field__help` (not in the example above) |
+| `error` | `.cg-field__error` (not in the example above) |
+
+<<< @/../crates/cg-component/tests/wiki_examples.rs#segmented-control-slots{rust}
+
+```jinja
+{{ cg_segmented_control("view", label="檢視", options=[{"value": "list", "label": "清單"}, {"value": "grid", "label": "格狀"}], selected="list", slots={"field": "mb-6", "legend": "text-lg font-semibold"}) }}
+```
+
+How it works and its caveats: [Template functions & attributes](./templates#styling-inner-layers).
+
 ## Validation errors & old input
 
 Back on this page after a failed validation, the field shows its first error from the session on its own (an explicit `.error()` wins), and most fields refill the submitted value. With several forms on a page, use `.error_bag("name")`. See [Validation errors & old input](./form-errors).
@@ -66,4 +89,4 @@ Back on this page after a failed validation, the field shows its first error fro
 | `SegmentedOption::new(value: impl Into<String>, label: impl Into<Content>)` |
 | `.disabled(disabled: bool)` |
 
-The shared `class` / `attribute` / `attributes` are covered in [Template functions & attributes](./templates).
+The shared `class` / `slot_class` / `attribute` / `attributes` are covered in [Template functions & attributes](./templates).

@@ -40,6 +40,26 @@ This is the actual output of the Rust example above (indented for reading; the r
 </div>
 ```
 
+## Styling inner layers
+
+`class` (`attrs={"class": …}` in templates) only reaches the root element. To style an inner layer, add Tailwind classes with `slot_class(slot, classes)`, or `slots={slot: classes}` in templates, onto the elements below. Without them the output is exactly the PHP markup.
+
+| Slot | Added to |
+|---|---|
+| `heading` | `<div class="cg-progress__heading">` |
+| `label` | `.cg-progress__label` (not in the example above) |
+| `value` | `<span class="cg-progress__value">` |
+| `track` | `<div class="cg-progress-bar">` |
+| `fill` | `<span class="cg-progress-bar__fill">` |
+
+<<< @/../crates/cg-component/tests/wiki_examples.rs#progress-bar-slots{rust}
+
+```jinja
+{{ cg_progress_bar("上傳進度", value=60, show_value=true, slots={"heading": "text-lg font-semibold", "value": "p-4"}) }}
+```
+
+How it works and its caveats: [Template functions & attributes](./templates#styling-inner-layers).
+
 ## Methods
 
 | Method |
@@ -63,4 +83,4 @@ This is the actual output of the Rust example above (indented for reading; the r
 | `.set_range(min: f64, max: f64)` |
 | `.resolve()` |
 
-The shared `class` / `attribute` / `attributes` are covered in [Template functions & attributes](./templates).
+The shared `class` / `slot_class` / `attribute` / `attributes` are covered in [Template functions & attributes](./templates).

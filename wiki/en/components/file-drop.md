@@ -56,6 +56,31 @@ This is the actual output of the Rust example above (indented for reading; the r
 </div>
 ```
 
+## Styling inner layers
+
+`class` (`attrs={"class": …}` in templates) only reaches the root element. To style an inner layer, add Tailwind classes with `slot_class(slot, classes)`, or `slots={slot: classes}` in templates, onto the elements below. Without them the output is exactly the PHP markup.
+
+| Slot | Added to |
+|---|---|
+| `zone` | `<div class="cg-filedrop-zone">` |
+| `icon` | `<svg class="cg-filedrop-icon">` |
+| `head` | `.cg-filedrop-head` (not in the example above) |
+| `hint` | `<p class="cg-filedrop-hint">` |
+| `browse` | `<button class="cg-filedrop-browse">` |
+| `notice` | `<p class="cg-filedrop-notice">` |
+| `empty` | `<p class="cg-filedrop-empty">` |
+| `queue` | `<span class="cg-filedrop-queue">` |
+| `list` | `<div class="cg-filedrop-list">` |
+| `foot` | `<div class="cg-filedrop-foot">` |
+
+<<< @/../crates/cg-component/tests/wiki_examples.rs#file-drop-slots{rust}
+
+```jinja
+{{ cg_file_drop("attachments", id="attachments-drop", multiple=3, layout="grid", accept=["image/*", ".pdf"], max_size="20MB", locale="zh_TW", slots={"zone": "p-4", "icon": "size-5"}) }}
+```
+
+How it works and its caveats: [Template functions & attributes](./templates#styling-inner-layers).
+
 ## A "my files" page
 
 A page where users upload, see and remove their own files has two ready-made forms. Uploads are recorded as they finish and removals take effect at once, so such a page needs no form.
@@ -154,4 +179,4 @@ Request size limits in the reverse proxy and server only need to fit one chunk (
 | `.template(template: laravel::view::Html)` |
 | `.to_json()` |
 
-The shared `class` / `attribute` / `attributes` are covered in [Template functions & attributes](./templates).
+The shared `class` / `slot_class` / `attribute` / `attributes` are covered in [Template functions & attributes](./templates).

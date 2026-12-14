@@ -51,6 +51,26 @@ cg_accordion(items=[], single=, label=, group_name=, attrs={})
 </div>
 ```
 
+## 調整內層樣式
+
+`class`（樣板用 `attrs={"class": …}`）只加在根元素。要調整內層，用 `slot_class(插入點, class)`，樣板用 `slots={插入點: class}`，把 Tailwind class 加到下列元素上。沒有設定時，輸出跟 PHP 版完全相同。
+
+| 插入點 | 加在 |
+|---|---|
+| `item` | `<details class="cg-accordion__item">` |
+| `summary` | `<summary class="cg-accordion__summary">` |
+| `label` | `<span class="cg-accordion__label">` |
+| `indicator` | `<span class="cg-accordion__indicator">` |
+| `content` | `<div class="cg-accordion__content">` |
+
+<<< @/../crates/cg-component/tests/wiki_examples.rs#accordion-slots{rust}
+
+```jinja
+{{ cg_accordion(items=[{"key": "q1", "label": "如何退貨？", "content": "七天內可退貨。", "open": true}, {"key": "q2", "label": "運費怎麼算？", "content": "滿千免運。"}], slots={"item": "p-4", "summary": "text-sm text-gray-500"}) }}
+```
+
+運作方式與注意事項見[樣板函式與屬性](./templates#調整內層樣式)。
+
 ## 可用方法
 
 | 方法 |
@@ -70,4 +90,4 @@ cg_accordion(items=[], single=, label=, group_name=, attrs={})
 | `.icon(icon: impl Into<IconInput>)` |
 | `.open(open: bool)` |
 
-共用的 `class` / `attribute` / `attributes` 見[樣板函式與屬性](./templates)。
+共用的 `class` / `slot_class` / `attribute` / `attributes` 見[樣板函式與屬性](./templates)。

@@ -66,7 +66,7 @@ Every enum has `ALL: &[Self]`, `as_str()`, `Display` and `FromStr` (the error li
 | `cg_component::register(&mut ViewConfig)` | Call inside `.with_views` when you want only the template functions, without the provider |
 | `cg_component::jinja::add_functions(&mut Environment)` | Adds them to a bare MiniJinja `Environment` (for tests) |
 
-Every component has a template function (`cg_badge`, `cg_text_input`, `cg_schema`, `cg_file_drop`…), plus `cg_head` and `cg_html_attrs`. See [Template functions and attributes](/en/components/templates).
+Every component has a template function (`cg_badge`, `cg_text_input`, `cg_schema`, `cg_file_drop`…), plus `cg_head`, `cg_html_attrs` and `cg_render_object`. See [Template functions and attributes](/en/components/templates).
 
 ### Form state
 

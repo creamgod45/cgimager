@@ -38,6 +38,23 @@ cg_separator(label=, orientation=, attrs={})
 </div>
 ```
 
+## 調整內層樣式
+
+`class`（樣板用 `attrs={"class": …}`）只加在根元素。要調整內層，用 `slot_class(插入點, class)`，樣板用 `slots={插入點: class}`，把 Tailwind class 加到下列元素上。沒有設定時，輸出跟 PHP 版完全相同。
+
+| 插入點 | 加在 |
+|---|---|
+| `line` | `<span class="cg-separator__line">` |
+| `label` | `<span class="cg-separator__label">` |
+
+<<< @/../crates/cg-component/tests/wiki_examples.rs#separator-slots{rust}
+
+```jinja
+{{ cg_separator(label="或", slots={"line": "p-4", "label": "text-lg font-semibold"}) }}
+```
+
+運作方式與注意事項見[樣板函式與屬性](./templates#調整內層樣式)。
+
 ## 可用方法
 
 | 方法 |
@@ -46,4 +63,4 @@ cg_separator(label=, orientation=, attrs={})
 | `Separator::labeled(label: impl Into<String>)` |
 | `.orientation(orientation: &str)` |
 
-共用的 `class` / `attribute` / `attributes` 見[樣板函式與屬性](./templates)。
+共用的 `class` / `slot_class` / `attribute` / `attributes` 見[樣板函式與屬性](./templates)。

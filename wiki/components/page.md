@@ -51,6 +51,24 @@ cg_page(title=, schemas=[], slug=, url=, attrs={})
 </main>
 ```
 
+## 調整內層樣式
+
+`class`（樣板用 `attrs={"class": …}`）只加在根元素。要調整內層，用 `slot_class(插入點, class)`，樣板用 `slots={插入點: class}`，把 Tailwind class 加到下列元素上。沒有設定時，輸出跟 PHP 版完全相同。
+
+| 插入點 | 加在 |
+|---|---|
+| `header` | `<header class="cg-page__header">` |
+| `title` | `<h1 class="cg-page__title">` |
+| `schemas` | `<div class="cg-page__schemas">` |
+
+<<< @/../crates/cg-component/tests/wiki_examples.rs#page-slots{rust}
+
+```jinja
+{{ cg_page(title="使用者", schemas=[cg_schema(items=[cg_badge("3 位使用者")])], slots={"header": "p-4", "title": "text-lg font-semibold"}) }}
+```
+
+運作方式與注意事項見[樣板函式與屬性](./templates#調整內層樣式)。
+
 ## 可用方法
 
 | 方法 |
@@ -92,4 +110,4 @@ cg_page(title=, schemas=[], slug=, url=, attrs={})
 | `.find_page(slug: &str)` |
 | `.get_slug()` |
 
-共用的 `class` / `attribute` / `attributes` 見[樣板函式與屬性](./templates)。
+共用的 `class` / `slot_class` / `attribute` / `attributes` 見[樣板函式與屬性](./templates)。

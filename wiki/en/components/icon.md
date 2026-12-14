@@ -51,6 +51,10 @@ Button::new("Download").icon(Icon::new("download").size(IconSize::Md))
 
 Line icons: `stroke="currentColor"`, so the color follows the text.
 
+## Styling inner layers
+
+Icon has a single layer: add Tailwind classes with `class` (`attrs={"class": …}` in templates), for example `Icon::new("check").class("text-green-600")`.
+
 ## Built-in icons
 
 In sync with PHP's `IconRegistry::BUILT_INS`, all `viewBox="0 0 24 24"`:

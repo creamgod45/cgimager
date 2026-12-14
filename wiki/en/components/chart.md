@@ -46,6 +46,34 @@ This is the actual output of the Rust example above (indented for reading; the r
 </section>
 ```
 
+## Styling inner layers
+
+`class` (`attrs={"class": …}` in templates) only reaches the root element. To style an inner layer, add Tailwind classes with `slot_class(slot, classes)`, or `slots={slot: classes}` in templates, onto the elements below. Without them the output is exactly the PHP markup.
+
+| Slot | Added to |
+|---|---|
+| `header` | `<header class="cg-chart__header">` |
+| `title` | `<h3 class="cg-chart__title">` |
+| `subtitle` | `.cg-chart__subtitle` (not in the example above) |
+| `toolbar` | `.cg-chart__toolbar` (not in the example above) |
+| `group` | `.cg-chart__group` (not in the example above) |
+| `button` | `.cg-chart__button` (not in the example above) |
+| `menu` | `.cg-chart__menu` (not in the example above) |
+| `menu-list` | `.cg-chart__menu-list` (not in the example above) |
+| `menu-item` | `.cg-chart__menu-item` (not in the example above) |
+| `stage` | `<div class="cg-chart__stage">` |
+| `canvas` | `<div class="cg-chart__canvas">` |
+| `empty` | `<div class="cg-chart__empty">` |
+| `status` | `<div class="cg-chart__status">` |
+
+<<< @/../crates/cg-component/tests/wiki_examples.rs#chart-slots{rust}
+
+```jinja
+{{ cg_chart("sales", type="column", title="月營收", category_field="month", series=[{"field": "amount", "label": "營收"}], data=[{"month": "1 月", "amount": 120}, {"month": "2 月", "amount": 180}], slots={"header": "p-4", "title": "text-lg font-semibold"}) }}
+```
+
+How it works and its caveats: [Template functions & attributes](./templates#styling-inner-layers).
+
 ## Methods
 
 | Method |
@@ -79,4 +107,4 @@ This is the actual output of the Rust example above (indented for reading; the r
 | `.color(color: impl Into<String>)` |
 | `.y2()` |
 
-The shared `class` / `attribute` / `attributes` are covered in [Template functions & attributes](./templates).
+The shared `class` / `slot_class` / `attribute` / `attributes` are covered in [Template functions & attributes](./templates).

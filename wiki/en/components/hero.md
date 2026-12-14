@@ -38,6 +38,28 @@ This is the actual output of the Rust example above (indented for reading; the r
 </section>
 ```
 
+## Styling inner layers
+
+`class` (`attrs={"class": …}` in templates) only reaches the root element. To style an inner layer, add Tailwind classes with `slot_class(slot, classes)`, or `slots={slot: classes}` in templates, onto the elements below. Without them the output is exactly the PHP markup.
+
+| Slot | Added to |
+|---|---|
+| `body` | `.cg-hero__body` (not in the example above) |
+| `content` | `<div class="cg-hero__content">` |
+| `eyebrow` | `<div class="cg-hero__eyebrow">` |
+| `title` | `<h1 class="cg-hero__title">` |
+| `description` | `<div class="cg-hero__description">` |
+| `actions` | `.cg-hero__actions` (not in the example above) |
+| `media` | `.cg-hero__media` (not in the example above) |
+
+<<< @/../crates/cg-component/tests/wiki_examples.rs#hero-slots{rust}
+
+```jinja
+{{ cg_hero("歡迎", eyebrow="新功能", description="用後端物件拼出介面。", slots={"content": "p-4", "eyebrow": "p-4"}) }}
+```
+
+How it works and its caveats: [Template functions & attributes](./templates#styling-inner-layers).
+
 ## Methods
 
 | Method |
@@ -53,4 +75,4 @@ This is the actual output of the Rust example above (indented for reading; the r
 | `.size(size: &str)` |
 | `.tone(tone: &str)` |
 
-The shared `class` / `attribute` / `attributes` are covered in [Template functions & attributes](./templates).
+The shared `class` / `slot_class` / `attribute` / `attributes` are covered in [Template functions & attributes](./templates).

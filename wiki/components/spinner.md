@@ -39,6 +39,23 @@ cg_spinner(label="載入中", color=, size=, decorative=, attrs={})
 </span>
 ```
 
+## 調整內層樣式
+
+`class`（樣板用 `attrs={"class": …}`）只加在根元素。要調整內層，用 `slot_class(插入點, class)`，樣板用 `slots={插入點: class}`，把 Tailwind class 加到下列元素上。沒有設定時，輸出跟 PHP 版完全相同。
+
+| 插入點 | 加在 |
+|---|---|
+| `track` | `<circle class="cg-spinner__track">` |
+| `arc` | `<path class="cg-spinner__arc">` |
+
+<<< @/../crates/cg-component/tests/wiki_examples.rs#spinner-slots{rust}
+
+```jinja
+{{ cg_spinner(size="lg", slots={"track": "p-4", "arc": "p-4"}) }}
+```
+
+運作方式與注意事項見[樣板函式與屬性](./templates#調整內層樣式)。
+
 ## 可用方法
 
 | 方法 |
@@ -48,4 +65,4 @@ cg_spinner(label="載入中", color=, size=, decorative=, attrs={})
 | `.size(size: &str)` |
 | `.decorative(decorative: bool)` |
 
-共用的 `class` / `attribute` / `attributes` 見[樣板函式與屬性](./templates)。
+共用的 `class` / `slot_class` / `attribute` / `attributes` 見[樣板函式與屬性](./templates)。

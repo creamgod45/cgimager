@@ -67,6 +67,30 @@ This is the actual output of the Rust example above (indented for reading; the r
 </nav>
 ```
 
+## Styling inner layers
+
+`class` (`attrs={"class": …}` in templates) only reaches the root element. To style an inner layer, add Tailwind classes with `slot_class(slot, classes)`, or `slots={slot: classes}` in templates, onto the elements below. Without them the output is exactly the PHP markup.
+
+| Slot | Added to |
+|---|---|
+| `list` | `<ol class="cg-stepper__list">` |
+| `step` | `<li class="cg-step">` |
+| `marker` | `<span class="cg-step__marker">` |
+| `dot` | `.cg-step__dot` (not in the example above) |
+| `connector` | `<span class="cg-step__connector">` |
+| `content` | `<span class="cg-step__content">` |
+| `text` | `<span class="cg-step__text">` |
+| `label` | `<span class="cg-step__label">` |
+| `description` | `.cg-step__description` (not in the example above) |
+
+<<< @/../crates/cg-component/tests/wiki_examples.rs#stepper-slots{rust}
+
+```jinja
+{{ cg_stepper(steps=[{"key": "cart", "label": "購物車", "status": "complete"}, {"key": "pay", "label": "付款", "status": "current"}, {"key": "done", "label": "完成"}], active="pay", slots={"list": "gap-3", "step": "p-4"}) }}
+```
+
+How it works and its caveats: [Template functions & attributes](./templates#styling-inner-layers).
+
 ## Methods
 
 | Method |
@@ -93,4 +117,4 @@ This is the actual output of the Rust example above (indented for reading; the r
 | `.disabled(disabled: bool)` |
 | `.icon(icon: impl Into<IconInput>)` |
 
-The shared `class` / `attribute` / `attributes` are covered in [Template functions & attributes](./templates).
+The shared `class` / `slot_class` / `attribute` / `attributes` are covered in [Template functions & attributes](./templates).

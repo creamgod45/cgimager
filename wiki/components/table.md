@@ -52,6 +52,27 @@ cg_table(columns=[], rows=[], caption=, label=, empty=, striped=, hoverable=, co
 </div>
 ```
 
+## 調整內層樣式
+
+`class`（樣板用 `attrs={"class": …}`）只加在根元素。要調整內層，用 `slot_class(插入點, class)`，樣板用 `slots={插入點: class}`，把 Tailwind class 加到下列元素上。沒有設定時，輸出跟 PHP 版完全相同。
+
+| 插入點 | 加在 |
+|---|---|
+| `table` | `<table class="cg-table">` |
+| `row` | `<tr class="cg-table__row">` |
+| `heading` | `<th class="cg-table__heading">` |
+| `sort` | `.cg-table__sort` （上方範例沒有輸出這一層） |
+| `cell` | `<td class="cg-table__cell">` |
+| `empty` | `.cg-table__empty` （上方範例沒有輸出這一層） |
+
+<<< @/../crates/cg-component/tests/wiki_examples.rs#table-slots{rust}
+
+```jinja
+{{ cg_table(columns=[{"key": "id", "label": "ID"}, {"key": "name", "label": "姓名"}], rows=[{"key": "1", "id": 1, "name": "王小明"}], striped=true, slots={"table": "p-4", "row": "gap-3"}) }}
+```
+
+運作方式與注意事項見[樣板函式與屬性](./templates#調整內層樣式)。
+
 ## 可用方法
 
 | 方法 |
@@ -91,4 +112,4 @@ cg_table(columns=[], rows=[], caption=, label=, empty=, striped=, hoverable=, co
 | `.cell(column: impl Into<String>, value: impl Into<Content>)` |
 | `.cell_component(column: impl Into<String>, component: impl Component)` |
 
-共用的 `class` / `attribute` / `attributes` 見[樣板函式與屬性](./templates)。
+共用的 `class` / `slot_class` / `attribute` / `attributes` 見[樣板函式與屬性](./templates)。

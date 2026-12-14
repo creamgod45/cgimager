@@ -53,6 +53,31 @@ cg_carousel(slides=[], label=, active=, aspect=, effect=, controls=, indicators=
 </section>
 ```
 
+## 調整內層樣式
+
+`class`（樣板用 `attrs={"class": …}`）只加在根元素。要調整內層，用 `slot_class(插入點, class)`，樣板用 `slots={插入點: class}`，把 Tailwind class 加到下列元素上。沒有設定時，輸出跟 PHP 版完全相同。
+
+| 插入點 | 加在 |
+|---|---|
+| `viewport` | `<div class="cg-carousel__viewport">` |
+| `slide` | `<article class="cg-carousel__slide">` |
+| `media` | `<div class="cg-carousel__media">` |
+| `caption` | `.cg-carousel__caption` （上方範例沒有輸出這一層） |
+| `title` | `.cg-carousel__title` （上方範例沒有輸出這一層） |
+| `description` | `.cg-carousel__description` （上方範例沒有輸出這一層） |
+| `control` | `<button class="cg-carousel__control">` |
+| `indicators` | `<div class="cg-carousel__indicators">` |
+| `indicator` | `<button class="cg-carousel__indicator">` |
+| `pause` | `.cg-carousel__pause` （上方範例沒有輸出這一層） |
+
+<<< @/../crates/cg-component/tests/wiki_examples.rs#carousel-slots{rust}
+
+```jinja
+{{ cg_carousel(slides=[{"key": "a", "content": "第一張"}, {"key": "b", "content": "第二張"}], active="a", slots={"viewport": "p-4", "slide": "p-4"}) }}
+```
+
+運作方式與注意事項見[樣板函式與屬性](./templates#調整內層樣式)。
+
 ## 可用方法
 
 | 方法 |
@@ -80,4 +105,4 @@ cg_carousel(slides=[], label=, active=, aspect=, effect=, controls=, indicators=
 | `.label(label: impl Into<String>)` |
 | `.caption(title: Option<Content>, description: Option<Content>)` |
 
-共用的 `class` / `attribute` / `attributes` 見[樣板函式與屬性](./templates)。
+共用的 `class` / `slot_class` / `attribute` / `attributes` 見[樣板函式與屬性](./templates)。

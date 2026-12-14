@@ -36,6 +36,25 @@ cg_header(brand=, brand_url=, variant=, sticky=, bordered=, compact=, attrs={})
 </header>
 ```
 
+## 調整內層樣式
+
+`class`（樣板用 `attrs={"class": …}`）只加在根元素。要調整內層，用 `slot_class(插入點, class)`，樣板用 `slots={插入點: class}`，把 Tailwind class 加到下列元素上。沒有設定時，輸出跟 PHP 版完全相同。
+
+| 插入點 | 加在 |
+|---|---|
+| `inner` | `<div class="cg-header__inner">` |
+| `brand` | `<a class="cg-header__brand">` |
+| `content` | `.cg-header__content` （上方範例沒有輸出這一層） |
+| `actions` | `.cg-header__actions` （上方範例沒有輸出這一層） |
+
+<<< @/../crates/cg-component/tests/wiki_examples.rs#header-slots{rust}
+
+```jinja
+{{ cg_header(brand="Example", brand_url="/", sticky=true, slots={"inner": "p-4", "brand": "p-4"}) }}
+```
+
+運作方式與注意事項見[樣板函式與屬性](./templates#調整內層樣式)。
+
 ## 可用方法
 
 | 方法 |
@@ -49,4 +68,4 @@ cg_header(brand=, brand_url=, variant=, sticky=, bordered=, compact=, attrs={})
 | `.bordered(bordered: bool)` |
 | `.compact(compact: bool)` |
 
-共用的 `class` / `attribute` / `attributes` 見[樣板函式與屬性](./templates)。
+共用的 `class` / `slot_class` / `attribute` / `attributes` 見[樣板函式與屬性](./templates)。

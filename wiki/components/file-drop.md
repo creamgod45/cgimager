@@ -56,6 +56,31 @@ cg_file_drop(name, id=, multiple=, layout=, behavior=, accept=[], max_size=, chu
 </div>
 ```
 
+## 調整內層樣式
+
+`class`（樣板用 `attrs={"class": …}`）只加在根元素。要調整內層，用 `slot_class(插入點, class)`，樣板用 `slots={插入點: class}`，把 Tailwind class 加到下列元素上。沒有設定時，輸出跟 PHP 版完全相同。
+
+| 插入點 | 加在 |
+|---|---|
+| `zone` | `<div class="cg-filedrop-zone">` |
+| `icon` | `<svg class="cg-filedrop-icon">` |
+| `head` | `.cg-filedrop-head` （上方範例沒有輸出這一層） |
+| `hint` | `<p class="cg-filedrop-hint">` |
+| `browse` | `<button class="cg-filedrop-browse">` |
+| `notice` | `<p class="cg-filedrop-notice">` |
+| `empty` | `<p class="cg-filedrop-empty">` |
+| `queue` | `<span class="cg-filedrop-queue">` |
+| `list` | `<div class="cg-filedrop-list">` |
+| `foot` | `<div class="cg-filedrop-foot">` |
+
+<<< @/../crates/cg-component/tests/wiki_examples.rs#file-drop-slots{rust}
+
+```jinja
+{{ cg_file_drop("attachments", id="attachments-drop", multiple=3, layout="grid", accept=["image/*", ".pdf"], max_size="20MB", locale="zh_TW", slots={"zone": "p-4", "icon": "size-5"}) }}
+```
+
+運作方式與注意事項見[樣板函式與屬性](./templates#調整內層樣式)。
+
 ## 「我的檔案」頁
 
 使用者上傳、檢視、移除自己檔案的頁面，有兩種現成做法。上傳在完成時就寫進資料表，移除也立刻生效，所以這種頁面不需要表單。
@@ -154,4 +179,4 @@ pub async fn store(auth: Auth<User>, Valid(form): Valid<StorePost>) -> laravel::
 | `.template(template: laravel::view::Html)` |
 | `.to_json()` |
 
-共用的 `class` / `attribute` / `attributes` 見[樣板函式與屬性](./templates)。
+共用的 `class` / `slot_class` / `attribute` / `attributes` 見[樣板函式與屬性](./templates)。

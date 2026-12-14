@@ -67,6 +67,30 @@ cg_stepper(steps=[], label=, orientation=, active=, numbered=, attrs={})
 </nav>
 ```
 
+## 調整內層樣式
+
+`class`（樣板用 `attrs={"class": …}`）只加在根元素。要調整內層，用 `slot_class(插入點, class)`，樣板用 `slots={插入點: class}`，把 Tailwind class 加到下列元素上。沒有設定時，輸出跟 PHP 版完全相同。
+
+| 插入點 | 加在 |
+|---|---|
+| `list` | `<ol class="cg-stepper__list">` |
+| `step` | `<li class="cg-step">` |
+| `marker` | `<span class="cg-step__marker">` |
+| `dot` | `.cg-step__dot` （上方範例沒有輸出這一層） |
+| `connector` | `<span class="cg-step__connector">` |
+| `content` | `<span class="cg-step__content">` |
+| `text` | `<span class="cg-step__text">` |
+| `label` | `<span class="cg-step__label">` |
+| `description` | `.cg-step__description` （上方範例沒有輸出這一層） |
+
+<<< @/../crates/cg-component/tests/wiki_examples.rs#stepper-slots{rust}
+
+```jinja
+{{ cg_stepper(steps=[{"key": "cart", "label": "購物車", "status": "complete"}, {"key": "pay", "label": "付款", "status": "current"}, {"key": "done", "label": "完成"}], active="pay", slots={"list": "gap-3", "step": "p-4"}) }}
+```
+
+運作方式與注意事項見[樣板函式與屬性](./templates#調整內層樣式)。
+
 ## 可用方法
 
 | 方法 |
@@ -93,4 +117,4 @@ cg_stepper(steps=[], label=, orientation=, active=, numbered=, attrs={})
 | `.disabled(disabled: bool)` |
 | `.icon(icon: impl Into<IconInput>)` |
 
-共用的 `class` / `attribute` / `attributes` 見[樣板函式與屬性](./templates)。
+共用的 `class` / `slot_class` / `attribute` / `attributes` 見[樣板函式與屬性](./templates)。

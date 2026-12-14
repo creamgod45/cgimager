@@ -56,6 +56,28 @@ cg_file(name, url, description=, size_bytes=, mime_type=, modified_at=, icon=, d
 </article>
 ```
 
+## 調整內層樣式
+
+`class`（樣板用 `attrs={"class": …}`）只加在根元素。要調整內層，用 `slot_class(插入點, class)`，樣板用 `slots={插入點: class}`，把 Tailwind class 加到下列元素上。沒有設定時，輸出跟 PHP 版完全相同。
+
+| 插入點 | 加在 |
+|---|---|
+| `icon` | `<span class="cg-file__icon">` |
+| `body` | `<span class="cg-file__body">` |
+| `content` | `<a class="cg-file__content">` |
+| `name` | `<span class="cg-file__name">` |
+| `description` | `.cg-file__description` （上方範例沒有輸出這一層） |
+| `metadata` | `<span class="cg-file__metadata">` |
+| `download` | `<span class="cg-file__download">` |
+
+<<< @/../crates/cg-component/tests/wiki_examples.rs#file-slots{rust}
+
+```jinja
+{{ cg_file("報價單.pdf", "/files/quote.pdf", size_bytes=204800, mime_type="application/pdf", slots={"icon": "size-5", "body": "p-4"}) }}
+```
+
+運作方式與注意事項見[樣板函式與屬性](./templates#調整內層樣式)。
+
 ## 可用方法
 
 | 方法 |
@@ -71,4 +93,4 @@ cg_file(name, url, description=, size_bytes=, mime_type=, modified_at=, icon=, d
 | `.variant(variant: &str)` |
 | `.disabled(disabled: bool)` |
 
-共用的 `class` / `attribute` / `attributes` 見[樣板函式與屬性](./templates)。
+共用的 `class` / `slot_class` / `attribute` / `attributes` 見[樣板函式與屬性](./templates)。

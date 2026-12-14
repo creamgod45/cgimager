@@ -6,12 +6,12 @@ PHP's Blade directives are functions you call in handlers in Rust. They return `
 
 | PHP | Rust | Effect |
 |---|---|---|
-| `@renderObject('name', [...])` | `runtime::render_object("name", &[Allow::…])` | Permission boundary + namespace |
+| `@renderObject('name', [...])` | `runtime::render_object("name", &[Allow::…])`; template `{{ cg_render_object("name", [...]) }}` | Permission boundary + namespace |
 | `@renderBlade(Controller::class, 'components', [...], '#target')` | `runtime::render_trigger("name", RenderMethod::Components, Some("#target"), &[...])` | Renders on click |
 | `@renderAuto(Controller::class, 'components', [...])` | `runtime::render_auto("name", RenderMethod::Components, &[...])` | Renders after load (the element needs an `id`) |
 | `@renderInline(Controller::class, [...])` | Call your fragment function directly and put the `Html` in the template | Rendered in place by the server |
 | `@linker('alias')` | `linker::mount::<C, User>(&user, args).await?.html()` | Linker mount point |
-| `@linkerBind([...])` | `linker::bind(&json!([...]))` | Several Linker triggers on one element |
+| `@linkerBind([...])` | `linker::bind(&json!([...]))`; builder `.linker_bind([...])`; template `{{ cg_linker_bind([...]) }}` | Several Linker triggers on one element |
 | `@linkerRefSeed('ref', $seed)` | Output `<script type="application/json" data-linker-ref-seed="ref">` yourself ([example](./table-repeat#first-render-data-and-seeds)) | Initial data for `dom.repeat` |
 | `SiteEndpoints::headTags()` | `{{ cg_head() }}` (needs the `share_head` middleware) | CSRF, render token, endpoint meta |
 | `<html {!! … !!}>` | `<html{{ cg_html_attrs() }}>` | The endpoint meta name |

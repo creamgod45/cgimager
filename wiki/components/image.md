@@ -32,6 +32,10 @@ cg_image(src, alt="", width=, height=, fit=, eager=, attrs={})
 <img class="cg-image cg-image--cover" data-component="image" src="/images/cover.jpg" alt="商品封面" width="640" height="360" loading="lazy" decoding="async">
 ```
 
+## 調整內層樣式
+
+這個元件只有一層，用 `class`（樣板用 `attrs={"class": …}`）加 Tailwind class 即可。
+
 ## 可用方法
 
 | 方法 |
@@ -41,4 +45,4 @@ cg_image(src, alt="", width=, height=, fit=, eager=, attrs={})
 | `.fit(fit: &str)` |
 | `.eager(eager: bool)` |
 
-共用的 `class` / `attribute` / `attributes` 見[樣板函式與屬性](./templates)。
+共用的 `class` / `slot_class` / `attribute` / `attributes` 見[樣板函式與屬性](./templates)。

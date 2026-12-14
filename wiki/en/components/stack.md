@@ -24,6 +24,21 @@ cg_stack(items=[], direction=, gap=, align=, justify=, wrap=, attrs={})
 
 For escaping, `attrs` and strict parameters, see [Template functions & attributes](./templates).
 
+## Content in a call block
+
+With many components inside, write the content in a `{% call %}…{% endcall %}` block; the output is the same as passing it as a parameter.
+
+```jinja
+{% call cg_stack(direction="row", gap="sm") %}
+    {{ cg_button("儲存") }}
+    {{ cg_button("取消", variant="ghost") }}
+{% endcall %}
+```
+
+This component has no named slots: the whole block becomes its main content.
+
+Rules and caveats: [Template functions & attributes](./templates#content-in-a-call-block).
+
 ## Output
 
 This is the actual output of the Rust example above (indented for reading; the real output has no line breaks).
@@ -39,6 +54,10 @@ This is the actual output of the Rust example above (indented for reading; the r
 </div>
 ```
 
+## Styling inner layers
+
+This component has a single layer: add Tailwind classes with `class` (`attrs={"class": …}` in templates).
+
 ## Methods
 
 | Method |
@@ -53,4 +72,4 @@ This is the actual output of the Rust example above (indented for reading; the r
 | `.justify(justify: &str)` |
 | `.wrap(wrap: bool)` |
 
-The shared `class` / `attribute` / `attributes` are covered in [Template functions & attributes](./templates).
+The shared `class` / `slot_class` / `attribute` / `attributes` are covered in [Template functions & attributes](./templates).

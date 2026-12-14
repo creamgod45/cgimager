@@ -19,10 +19,27 @@
 函式簽名：
 
 ```text
-cg_alert(message, title=, type=, icon=, dismissible=, close_label=, visibility_state=, scope=, actions=[], attrs={})
+cg_alert(message?, title=, type=, icon=, dismissible=, close_label=, visibility_state=, scope=, actions=[], attrs={})
 ```
 
 關於樣板的跳脫、`attrs` 與嚴格參數，見[樣板函式與屬性](./templates)。
+
+## 用 call 區塊放內容
+
+要放很多個元件時，可以把內容直接寫在 `{% call %}…{% endcall %}` 區塊裡，輸出跟用參數傳入相同。
+
+```jinja
+{% call cg_alert(title="已儲存", type="success") %}
+    變更已套用到 <strong>3</strong> 筆訂單。
+    {% call cg_slot("actions") %}
+        {{ cg_button("復原", variant="ghost", size="sm") }}
+    {% endcall %}
+{% endcall %}
+```
+
+區塊裡用 `{% call cg_slot("名稱") %}…{% endcall %}` 標出具名 slot，其餘內容是預設 slot。這個元件的具名 slot：`actions`。
+
+規則與注意事項見[樣板函式與屬性](./templates#用-call-區塊放內容)。
 
 ## 輸出
 
@@ -41,6 +58,27 @@ cg_alert(message, title=, type=, icon=, dismissible=, close_label=, visibility_s
   </div>
 </div>
 ```
+
+## 調整內層樣式
+
+`class`（樣板用 `attrs={"class": …}`）只加在根元素。要調整內層，用 `slot_class(插入點, class)`，樣板用 `slots={插入點: class}`，把 Tailwind class 加到下列元素上。沒有設定時，輸出跟 PHP 版完全相同。
+
+| 插入點 | 加在 |
+|---|---|
+| `icon` | `<span class="cg-feedback__icon">` |
+| `body` | `<div class="cg-feedback__body">` |
+| `title` | `<p class="cg-feedback__title">` |
+| `message` | `<div class="cg-feedback__message">` |
+| `actions` | `.cg-feedback__actions` （上方範例沒有輸出這一層） |
+| `close` | `.cg-feedback__close` （上方範例沒有輸出這一層） |
+
+<<< @/../crates/cg-component/tests/wiki_examples.rs#alert-slots{rust}
+
+```jinja
+{{ cg_alert("儲存成功", title="完成", type="success", slots={"icon": "size-5", "body": "p-4"}) }}
+```
+
+運作方式與注意事項見[樣板函式與屬性](./templates#調整內層樣式)。
 
 ## 可用方法
 
@@ -69,4 +107,4 @@ cg_alert(message, title=, type=, icon=, dismissible=, close_label=, visibility_s
 | `.role()` |
 | `.live()` |
 
-共用的 `class` / `attribute` / `attributes` 見[樣板函式與屬性](./templates)。
+共用的 `class` / `slot_class` / `attribute` / `attributes` 見[樣板函式與屬性](./templates)。

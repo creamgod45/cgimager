@@ -121,9 +121,37 @@ Use `type="submit"` on the submit button: the click's default action is prevente
 
 ## Several triggers on one element: `data-linker-bind`
 
-"Check while typing, submit when leaving the field" uses different methods at different times. PHP uses `@linkerBind`; Rust uses `linker::bind`, which checks the keys and returns the attribute name and value:
+"Check while typing, submit when leaving the field" uses different methods at different times. PHP uses `@linkerBind`; in Rust you can use `cg_linker_bind` in templates, `.linker_bind([...])` (or `.linker_call(...)`) on any form field, `Button`, or `Link`, or the lower-level `linker::bind` helper:
+
+```jinja
+{# Directly on any HTML element in a template #}
+<input name="keyword"{{ cg_linker_bind([
+    {"on": "input", "call": "preview", "debounce": 300, "args": "keyword"},
+    {"on": "blur",  "call": "commit",  "args": "form"},
+]) }}>
+
+{# Or on any form field / button / link template function #}
+{{ cg_text_input("keyword", label="Keyword", linker_bind=[
+    {"on": "input", "call": "preview", "debounce": 300, "args": "keyword"},
+    {"on": "blur",  "call": "commit",  "args": "form"},
+]) }}
+```
 
 ```rust
+// Rust builder (supported on all form fields, Button, and Link)
+TextInput::new("keyword", "Keyword").linker_bind([
+    LinkerCall::new("preview").on("input").debounce(300).args("keyword"),
+    LinkerCall::new("commit").on("blur").args("form"),
+]);
+
+// Single binding with .linker_call(...); Select defaults to on="change"
+Select::new("user", "Assignee")
+    .options([("1", "Alice")])
+    .linker_call(LinkerCall::new("assign").value("user").extra("ticket", 7));
+```
+
+```rust
+// Lower-level API: checks the keys and returns the attribute name and value
 let (name, value) = linker::bind(&json!([
     { "on": "input", "call": "preview", "debounce": 300, "args": "keyword" },
     { "on": "blur",  "call": "commit",  "args": "form" },
