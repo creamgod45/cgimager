@@ -306,6 +306,16 @@ impl Action {
         )
     }
 
+    /// Like [`Self::render_fragment`], but always mounts the fragment again: the client skips its
+    /// fingerprint, so identical HTML still replaces the old nodes and their state. Use it after
+    /// a stateful component such as FileDrop has to start over.
+    pub fn render_fragment_fresh(target: &str, name: &str, params: Value) -> Self {
+        Self::builtin(
+            "render.fragment",
+            json!({ "target": target, "name": name, "params": params, "fresh": true }),
+        )
+    }
+
     pub fn render_page(name: &str, params: Value, url: Option<&str>) -> Self {
         let mut args = json!({ "name": name, "params": params });
         if let Some(url) = url {
@@ -538,6 +548,18 @@ mod tests {
         assert!(Action::new("Bad.name", json!({})).is_err());
         assert!(Action::new("app.custom", json!({"anything": 1})).is_ok());
         assert!(Action::new("form.reset", json!({})).is_ok());
+    }
+
+    #[test]
+    fn a_fresh_fragment_tells_the_client_to_mount_it_again() {
+        let body = LinkerResponse::ok()
+            .then(Action::render_fragment_fresh("#files", "files", json!({})))
+            .to_json();
+
+        assert_eq!(
+            body["pipeline"][0]["args"],
+            json!({"target": "#files", "name": "files", "params": {}, "fresh": true})
+        );
     }
 
     #[test]

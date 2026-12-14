@@ -115,7 +115,9 @@ async fn store(context: &LinkerContext, args: Args) -> laravel::Result<LinkerRes
         .data("article", article.id)
         .then(Action::state_set(SCOPE, MODAL, false))
         .then(Action::reset(None))
-        .then(Action::render_fragment(
+        // Fresh: an empty FileDrop has the same fingerprint every time, so without it the second
+        // create keeps the old drop (and form.reset blanks its file names).
+        .then(Action::render_fragment_fresh(
             &format!("#{FILES_TARGET}"),
             FILES_FRAGMENT,
             json!({}),
