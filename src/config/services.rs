@@ -19,3 +19,13 @@ pub struct ClickHouse {
     #[env("CLICKHOUSE_PASSWORD", default = "biometrics")]
     pub password: String,
 }
+
+#[derive(Debug, Clone, Section)]
+pub struct MarkItDown {
+    #[env("MARKITDOWN_ENABLED", default = true)]
+    pub enabled: bool,
+    #[env("MARKITDOWN_URL", default = "http://127.0.0.1:8490")]
+    pub url: String,
+    #[env("MARKITDOWN_TIMEOUT_SECS", default = 60)]
+    pub timeout_secs: u64,
+}
