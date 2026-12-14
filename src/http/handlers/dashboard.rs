@@ -4,8 +4,8 @@ use cg_component::runtime::linker::{self, Args};
 use cg_component::runtime::render::RenderMethod;
 use cg_component::runtime::{self, Allow};
 use cg_component::{
-    Button, ButtonType, Card, Cluster, Component, Image, ItemList, LinkerCall, ListItem, Modal, Page, Pagination,
-    Schema, Select, Skeleton, Sound, Stack, TextInput, Video, escape,
+    Button, ButtonType, Card, Cluster, Component, IconInput, Image, ItemList, LinkerCall, ListItem, Modal, Page,
+    Pagination, Schema, Select, Skeleton, Sound, Stack, TextInput, Video, escape,
 };
 use laravel::auth::Auth;
 use laravel::db::{self, Builder};
@@ -210,7 +210,35 @@ pub async fn files(user: &Auth<User>) -> laravel::Result<Page> {
             .with_path("/dashboard/files");
         pagination = Some(Pagination::from_paginator(&articles));
         for article in articles.items() {
-            let mut entry = Card::new().title(article.body.clone());
+            let delete = Button::new("刪除")
+                .icon(IconInput::from("delete"))
+                .icon_only(Some("刪除"))
+                .linker_call(
+                    LinkerCall::new("deleteArticle")
+                        .args(serde_json::json!({ "article": article.id }))
+                        .confirm(serde_json::json!({ "message": "確定要刪除這篇文章嗎？", "danger": true })),
+                );
+            let mut entry = Card::new()
+                .title(user.name.clone())
+                .attribute("id", article_form::article_card_id(article.id))
+                .push(
+                    Schema::entries()
+                        .class("grid grid-cols-2 gap-4 my-2")
+                        .push(
+                            Stack::new()
+                                .direction("row")
+                                .align("center")
+                                .justify("start")
+                                .push_html(Html::raw(article.body.clone())),
+                        )
+                        .push(
+                            Stack::new()
+                                .direction("row")
+                                .align("center")
+                                .justify("end")
+                                .push(delete),
+                        ),
+                );
             for file in article.files().get().await? {
                 entry = match file.r#type.as_str() {
                     "image" => entry.push(

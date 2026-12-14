@@ -5,7 +5,7 @@ use cg_component::file_drop::StoredFile;
 use cg_component::runtime::linker::{Action, Args, LinkerComponent, LinkerContext, LinkerMode, LinkerResponse};
 use cg_component::runtime::render::RenderInput;
 use cg_component::{Component, File, FileDrop, Image, Stack};
-use laravel::db;
+use laravel::db::{self, col};
 use laravel::model::create;
 use laravel::prelude::*;
 use laravel::storage;
@@ -52,12 +52,13 @@ struct NewArticle {
 impl LinkerComponent for Dashboard {
     const ALIAS: &'static str = "dashboard";
     const MODE: LinkerMode = LinkerMode::Stateless;
-    const METHODS: &'static [&'static str] = &["store"];
+    const METHODS: &'static [&'static str] = &["store", "deleteArticle"];
     const ALLOWS_REFERER_URLS: &'static [&'static str] = &["/dashboard", "/dashboard/*"];
 
     async fn call(&mut self, context: &LinkerContext, method: &str, args: Args) -> laravel::Result<LinkerResponse> {
         match method {
             "store" => store(context, args).await,
+            "deleteArticle" => delete_article(context, args).await,
             _ => unreachable!("METHODS lists every exposed method"),
         }
     }
@@ -122,6 +123,60 @@ async fn store(context: &LinkerContext, args: Args) -> laravel::Result<LinkerRes
         .then(Action::toast("success", "文章已建立。")))
 }
 
+/// Deletes one of the caller's articles with its files: rows in one transaction, then the stored
+/// bytes once it commits. A file another article still uses is kept.
+async fn delete_article(context: &LinkerContext, args: Args) -> laravel::Result<LinkerResponse> {
+    let user_id: i64 = context
+        .user
+        .parse()
+        .map_err(|_| laravel::Error::msg("Linker 使用者 id 不是整數"))?;
+    let Some(id) = args.get("article").and_then(Value::as_i64) else {
+        return Ok(LinkerResponse::not_found());
+    };
+    let Some(article) = Article::query()
+        .filter(Article::id.eq(id))
+        .filter(Article::user_id.eq(user_id))
+        .first()
+        .await?
+    else {
+        return Ok(LinkerResponse::not_found());
+    };
+
+    let files = article.files().get().await?;
+    let removed = db::transaction(async |_| {
+        let mut removed = Vec::new();
+        for file in files {
+            let shared = db::table("article_file")
+                .filter(col("file_id").eq(file.id) & col("article_id").ne(id))
+                .count()
+                .await?;
+            if shared == 0 {
+                removed.push((file.disk.clone(), file.path.clone()));
+                file.delete().await?;
+            }
+        }
+        article.delete().await?;
+        Ok(removed)
+    })
+    .await?;
+    for (disk, path) in removed {
+        storage::disk(&disk)?.delete(&path).await?;
+    }
+
+    Ok(LinkerResponse::ok()
+        .then(Action::class(
+            &format!("#{}", article_card_id(id)),
+            "hidden",
+            Some(true),
+        ))
+        .then(Action::toast("success", "文章已刪除。")))
+}
+
+/// The DOM id of an article's card on the files page.
+pub fn article_card_id(id: i64) -> String {
+    format!("article-{id}")
+}
+
 /// Field errors paint under their inputs; FileDrop's inputs are `attachments[]`, so its message
 /// also goes out as a toast.
 fn invalid<'a>(errors: impl IntoIterator<Item = (&'a str, &'a str)>) -> LinkerResponse {
@@ -175,21 +230,12 @@ pub async fn recent_files(input: RenderInput) -> laravel::Result<Html> {
     let mut row = Stack::new().direction("row").gap("sm").wrap(true);
     for file in &files {
         let url = file_url(file).await?;
-        row = if file.r#type == "image" {
-            row.push(
-                Image::new(url, file.name())
-                    .dimensions(Some(160), Some(160))
-                    .fit("cover")
-                    .class("rounded-lg"),
-            )
-        } else {
-            row.push(
-                File::new(file.name(), url)
-                    .size_bytes(file.size.parse().unwrap_or(0))
-                    .mime_type(file.mime_type.clone())
-                    .variant("compact"),
-            )
-        };
+        row = row.push(
+            File::new(file.name(), url)
+                .size_bytes(file.size.parse().unwrap_or(0))
+                .mime_type(file.mime_type.clone())
+                .variant("compact"),
+        );
     }
     Ok(row.render())
 }
