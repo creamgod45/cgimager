@@ -4,8 +4,8 @@ use cg_component::runtime::linker::{self, Args};
 use cg_component::runtime::render::RenderMethod;
 use cg_component::runtime::{self, Allow};
 use cg_component::{
-    Button, ButtonType, Card, Cluster, Component, IconInput, Image, ItemList, LinkerCall, ListItem, Modal, Page,
-    Pagination, Schema, Select, Skeleton, Sound, Stack, TextInput, Video, escape,
+    Badge, Button, ButtonType, Card, Cluster, Color, Component, File, IconInput, Image, ItemList, LinkerCall, ListItem,
+    Modal, Page, Pagination, Schema, Select, Skeleton, Sound, Stack, TextInput, Variant, Video, escape,
 };
 use laravel::auth::Auth;
 use laravel::db::{self, Builder};
@@ -18,31 +18,65 @@ pub struct DashboardParams {
     page: Option<String>,
 }
 
+#[laravel::query]
+pub struct DashboardQuery {
+    id: Option<i64>,
+}
+
 #[laravel::auth::page(home)]
-pub async fn show(user: Auth<User>, Params(params): Params<DashboardParams>) -> laravel::Result<View> {
+pub async fn show(
+    user: Auth<User>,
+    Params(params): Params<DashboardParams>,
+    Query(query): Query<DashboardQuery>,
+) -> laravel::Result<View> {
     let logined = user.check().await?;
+    let current_user = user.user().await?;
 
     let mut linker_attrs = runtime::render_object(
         article_form::SCOPE,
         &[Allow::Render, Allow::StateRead, Allow::StateWrite],
     )
     .render(&[]);
-    if let Some(user) = user.user().await? {
-        linker_attrs.push_str(&linker::mount::<Dashboard, User>(&user, Args::new()).await?.html());
+    if let Some(ref user) = current_user {
+        linker_attrs.push_str(&linker::mount::<Dashboard, User>(user, Args::new()).await?.html());
     }
 
-    let cluster = Cluster::new("社群").pages([dashboard().await?, files(&user).await?]);
-    let active = params
-        .page
-        .filter(|slug| cluster.find_page(slug).is_some())
-        .unwrap_or_else(|| "home".to_owned());
-    let page = cluster.active_page(active);
+    let viewing_article = match (params.page.as_deref(), current_user.as_ref(), query.id) {
+        (Some("article"), Some(user), Some(article_id)) => {
+            article_form::find_visible_article(user.id, article_id).await?
+        }
+        _ => None,
+    };
+    let requested = params.page.as_deref().unwrap_or("home");
+    let page = render_cluster(current_user.as_ref(), requested, viewing_article).await?;
 
     Ok(
         view("dashboard", data! { logined, laravel_version => laravel::VERSION })
-            .with_html("page", page.render())
+            .with_html("page", page)
             .with_html("panel_attrs", Html::raw(linker_attrs)),
     )
+}
+
+/// Builds and renders the dashboard `Cluster`. When `active_slug == "article"`, a dedicated
+/// "文章檢視" page tab is appended and selected.
+pub async fn render_cluster(
+    user: Option<&User>,
+    active_slug: &str,
+    viewing_article: Option<Article>,
+) -> laravel::Result<Html> {
+    let mut pages = vec![dashboard().await?, files(user).await?];
+    if active_slug == "article" || viewing_article.is_some() {
+        pages.push(article_view_page(user, viewing_article).await?);
+    }
+
+    let cluster = Cluster::new("社群").pages(pages);
+    let active = if cluster.find_page(active_slug).is_some() {
+        active_slug.to_owned()
+    } else {
+        "home".to_owned()
+    };
+
+    Ok(cluster.active_page(active).render())
 }
 
 pub async fn dashboard() -> laravel::Result<Page> {
@@ -196,12 +230,12 @@ fn article_modal() -> Modal {
         )
 }
 
-pub async fn files(user: &Auth<User>) -> laravel::Result<Page> {
+pub async fn files(user: Option<&User>) -> laravel::Result<Page> {
     // cg-component.css is unlayered, so its `cg-stack--gap-md` beats a plain utility; `!` wins.
     let mut articles_stack = Stack::new().class("gap-y-5!");
     let mut pagination = None;
 
-    if let Some(user) = user.user().await? {
+    if let Some(user) = user {
         let articles = Article::query()
             .filter(Article::user_id.eq(user.id))
             .order_by(Article::id.desc())
@@ -267,6 +301,114 @@ pub async fn files(user: &Auth<User>) -> laravel::Result<Page> {
         .slug("files")
         .url("/dashboard/files")
         .schemas([Schema::entries().push(card).push(recent_files())]))
+}
+
+async fn article_view_page(viewer: Option<&User>, article: Option<Article>) -> laravel::Result<Page> {
+    let cluster_target = format!("#{}", article_form::CLUSTER_TARGET);
+    let actions = Schema::actions().class("p-5 pb-0").push(
+        Stack::new()
+            .direction("row")
+            .gap("sm")
+            .wrap(true)
+            .push(
+                Button::new("返回首頁")
+                    .variant(Variant::Outline)
+                    .attributes(runtime::render_trigger(
+                        article_form::CLUSTER_PAGE_FRAGMENT,
+                        RenderMethod::Components,
+                        Some(&cluster_target),
+                        &[("page", "home")],
+                    )),
+            )
+            .push(
+                Button::new("我的檔案")
+                    .variant(Variant::Ghost)
+                    .attributes(runtime::render_trigger(
+                        article_form::CLUSTER_PAGE_FRAGMENT,
+                        RenderMethod::Components,
+                        Some(&cluster_target),
+                        &[("page", "files")],
+                    )),
+            ),
+    );
+
+    let Some(article) = article else {
+        let missing = Card::new()
+            .title("找不到文章")
+            .body(empty("這篇文章不存在，或你沒有檢視權限。"));
+        return Ok(Page::new("文章檢視")
+            .slug("article")
+            .url("/dashboard/article")
+            .schemas([actions, Schema::entries().class("p-5").push(missing)]));
+    };
+
+    let permission_color = match article.permission {
+        Permission::Public => Color::Success,
+        Permission::LimitedAccess => Color::Warning,
+        Permission::Private => Color::Neutral,
+    };
+
+    let mut header_meta = Stack::new()
+        .direction("row")
+        .align("center")
+        .gap("sm")
+        .wrap(true)
+        .push(Badge::new(article.permission.label()).color(permission_color))
+        .push_html(Html::raw(format!(
+            r#"<span class="text-xs text-slate-500">發佈於 {} · {} 個檔案</span>"#,
+            escape(&published_on(&article)),
+            article.files.len(),
+        )));
+
+    if viewer.is_some_and(|user| user.id == article.user_id) {
+        header_meta = header_meta.push(
+            Button::new("刪除")
+                .icon(IconInput::from("delete"))
+                .icon_only(Some("刪除"))
+                .linker_call(
+                    LinkerCall::new("deleteArticle")
+                        .args(serde_json::json!({ "article": article.id }))
+                        .confirm(serde_json::json!({ "message": "確定要刪除這篇文章嗎？", "danger": true })),
+                ),
+        );
+    }
+
+    let mut card = Card::new()
+        .title(article.user.name.clone())
+        .attribute("id", article_form::article_card_id(article.id))
+        .push(header_meta)
+        .push(Html::raw(format!(
+            r#"<div class="my-4 whitespace-pre-wrap text-sm leading-relaxed text-slate-800">{}</div>"#,
+            article.body
+        )));
+
+    let mut media = Stack::new().class("gap-y-4!");
+    for file in &article.files {
+        let url = article_form::file_url(file).await?;
+        media = match file.r#type.as_str() {
+            "image" => media.push(Image::new(url, file.name()).attribute("style", "max-height:480px")),
+            "video" => media.push(
+                Video::new(url)
+                    .attribute("style", "max-height:480px")
+                    .label(file.name()),
+            ),
+            "audio" => media.push(Sound::new(url).label(file.name())),
+            _ => media.push(
+                File::new(file.name(), url)
+                    .size_bytes(file.size.parse().unwrap_or(0))
+                    .mime_type(file.mime_type.clone())
+                    .variant("compact"),
+            ),
+        };
+    }
+    if !article.files.is_empty() {
+        card = card.push(media);
+    }
+
+    Ok(Page::new("文章檢視")
+        .slug("article")
+        .url(format!("/dashboard/article?id={}", article.id))
+        .schemas([actions, Schema::entries().class("p-5").push(card)]))
 }
 
 /// The latest uploads, fetched after the page loads; the skeletons show until they arrive.

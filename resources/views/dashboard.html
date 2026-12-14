@@ -22,16 +22,46 @@
     <section class="pt-2 px-4 bg-slate-300 min-h-[calc(100vh - 232px)]" {{ panel_attrs }}>
         <div class="flex items-center-safe justify-end-safe" {{ cg_render_object("filter-schema", allow=["render", "state:read", "state:write"]) }}>
             {% call cg_drawer("filters", side="right", title="篩選", close_button=true) %}
-                {{ cg_text_input("q", label="關鍵字") }}
-                {{ cg_select("status", label="狀態", options=[{"value": "public", "label": "公開"}, {"value": "private", "label": "私人"}, {"value": "limited_access", "label": "限定公開"}]) }}
-                {{ cg_date_input("from", label="開始日期") }}
+                <div class="space-y-4">
+                    {{ cg_text_input("q", label="關鍵字", placeholder="輸入文章關鍵字…", linker_call={"on": "change", "call": "searchArticles", "args": "q,status,from"}) }}
+                    {{ cg_select("status", label="狀態", placeholder="全部狀態", options=[{"value": "public", "label": "公開"}, {"value": "private", "label": "私人"}, {"value": "limited_access", "label": "限定公開"}], linker_call={"on": "change", "call": "searchArticles", "args": "q,status,from"}) }}
+                    {{ cg_date_input("from", label="開始日期", linker_call={"on": "change", "call": "searchArticles", "args": "q,status,from"}) }}
+                </div>
+                <div class="mt-6 border-t border-slate-200 pt-4">
+                    <div class="mb-3 flex items-center justify-between text-xs text-slate-500">
+                        <span class="font-semibold text-slate-700">搜尋結果</span>
+                        <span>符合 <strong data-linker-ref-meta="searchArticles:total">0</strong> 筆</span>
+                    </div>
+                    <ul class="space-y-2">
+                        <li class="hidden" data-linker-ref-dom="searchArticles">
+                            <button
+                                type="button"
+                                class="w-full cursor-pointer rounded-lg border border-slate-200 bg-white p-3 text-left transition hover:border-slate-400 hover:bg-slate-50"
+                                data-linker-call="viewArticle"
+                                data-linker-args='{"article": %id%}'
+                            >
+                                <div class="line-clamp-2 text-sm font-medium text-slate-900">%excerpt%</div>
+                                <div class="mt-1 flex items-center justify-between text-xs text-slate-500">
+                                    <span>%author% · %permission_label%</span>
+                                    <span>%published_on%</span>
+                                </div>
+                            </button>
+                        </li>
+                        <li
+                            data-linker-ref-empty="searchArticles"
+                            class="rounded-lg border border-dashed border-slate-200 p-4 text-center text-xs text-slate-500"
+                        >
+                            <span data-linker-ref-meta="searchArticles:empty_message">輸入關鍵字或點擊「套用」搜尋文章。</span>
+                        </li>
+                    </ul>
+                </div>
                 {% call cg_slot("footer") %}
-                    {{ cg_button("取消", variant="ghost", closes="filters") }}
-                    {{ cg_button("套用", type="submit") }}
+                    {{ cg_button("關閉", variant="ghost", closes="filters") }}
+                    {{ cg_button("套用", type="button", linker_call={"call": "searchArticles", "args": "q,status,from"}) }}
                 {% endcall %}
             {% endcall %}
             {{ cg_button("過濾器", opens="filters") }}
         </div>
-        {{ page }}
+        <div id="dashboard-cluster">{{ page }}</div>
     </section>
 {% endblock %}

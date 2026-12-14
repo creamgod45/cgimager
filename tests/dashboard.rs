@@ -1,11 +1,18 @@
 //! The dashboard's home cards and the files page's lazily loaded uploads.
 
-use app::cg::dashboard::recent_files;
+use std::collections::BTreeMap;
+
+use app::cg::Dashboard;
+use app::cg::dashboard::{ARTICLE_PAGE_FRAGMENT, CLUSTER_TARGET, SEARCH_REF, article_page, cluster_page, recent_files};
+use app::jobs::SyncArticleFulltext;
 use app::models::{Article, Permission, User};
 use cg_component::file_drop::StoredFile;
+use cg_component::runtime::linker::{Args, LinkerComponent, LinkerContext};
 use cg_component::runtime::render::{RenderInput, RenderMethod};
 use laravel::model::create;
+use laravel::prelude::*;
 use laravel::testing::prelude::*;
+use serde_json::{Value, json};
 
 async fn user(name: &str, email: &str) -> laravel::Result<User> {
     create!(User {
@@ -189,5 +196,176 @@ async fn recent_uploads_are_the_users_own_newest_files(_app: Application) -> lar
             .contains("還沒有上傳的檔案")
     );
     assert!(recent_files(input(None)).await?.as_str().is_empty());
+    Ok(())
+}
+
+async fn call_linker(owner: &User, method: &str, args: Value) -> laravel::Result<Value> {
+    let context = LinkerContext {
+        user: owner.id.to_string(),
+        alias: Dashboard::ALIAS,
+        instance: None,
+        referer: Some("/dashboard/home".into()),
+        locale: None,
+    };
+    let Value::Object(args) = args else {
+        panic!("args must be an object");
+    };
+    let args: Args = args;
+    Ok(Value::Object(Dashboard.call(&context, method, args).await?.to_json()))
+}
+
+#[laravel::test]
+async fn the_filter_drawer_wires_linker_search_and_cluster_target(app: Application) -> laravel::Result<()> {
+    let taylor = user("Taylor", "taylor@laravel.com").await?;
+
+    app.get("/dashboard/home")
+        .acting_as(&taylor)
+        .await
+        .assert_ok()
+        .assert_see_html(r#"id="dashboard-cluster""#)
+        .assert_see_html(&format!(r#"data-linker-ref-dom="{SEARCH_REF}""#))
+        .assert_see_html(r#"data-linker-call="viewArticle""#)
+        .assert_see_html(r#"&quot;call&quot;:&quot;searchArticles&quot;"#);
+    Ok(())
+}
+
+#[laravel::test]
+async fn filter_drawer_search_uses_article_fulltext_and_respects_visibility(app: Application) -> laravel::Result<()> {
+    let taylor = user("Taylor", "taylor@laravel.com").await?;
+    let abigail = user("Abigail", "abigail@laravel.com").await?;
+
+    let mine_public = article(&taylor, "PostgreSQL 全文檢索教學", Permission::Public, &[]).await?;
+    let mine_private = article(&taylor, "PostgreSQL 私人全文筆記", Permission::Private, &[]).await?;
+    let other_public = article(&abigail, "公開的 PostgreSQL 全文案例", Permission::Public, &[]).await?;
+    let other_private = article(&abigail, "別人的 PostgreSQL 秘密筆記", Permission::Private, &[]).await?;
+
+    app.job(SyncArticleFulltext).await.assert_succeeded();
+
+    let reply = call_linker(
+        &taylor,
+        "searchArticles",
+        json!({ "q": "全文", "status": "", "from": "" }),
+    )
+    .await?;
+    assert_eq!(reply["ok"], true, "{reply}");
+    assert_eq!(reply["data"]["searchTotal"], 3);
+
+    let step = &reply["pipeline"][0];
+    assert_eq!(step["fn"], "dom.repeat");
+    assert_eq!(step["args"]["ref"], SEARCH_REF);
+    let ids: Vec<i64> = step["args"]["items"]["data"]
+        .as_array()
+        .expect("items array")
+        .iter()
+        .filter_map(|item| item["id"].as_i64())
+        .collect();
+    assert!(ids.contains(&mine_public.id), "{ids:?}");
+    assert!(ids.contains(&mine_private.id), "{ids:?}");
+    assert!(ids.contains(&other_public.id), "{ids:?}");
+    assert!(!ids.contains(&other_private.id), "other user's private article leaked");
+
+    let private_only = call_linker(
+        &taylor,
+        "searchArticles",
+        json!({ "q": "全文", "status": "private", "from": "" }),
+    )
+    .await?;
+    assert_eq!(private_only["data"]["searchTotal"], 1);
+    assert_eq!(
+        private_only["pipeline"][0]["args"]["items"]["data"][0]["id"],
+        mine_private.id
+    );
+
+    let future_date = laravel::now().plus(2.days()).format("%Y-%m-%d");
+    let after_future = call_linker(
+        &taylor,
+        "searchArticles",
+        json!({ "q": "全文", "status": "", "from": future_date }),
+    )
+    .await?;
+    assert_eq!(after_future["data"]["searchTotal"], 0);
+    assert_eq!(
+        after_future["pipeline"][0]["args"]["items"]["empty_message"],
+        "找不到符合條件的文章。"
+    );
+
+    let bad_date = call_linker(&taylor, "searchArticles", json!({ "q": "", "from": "not-a-date" })).await?;
+    assert_eq!(bad_date["ok"], false);
+    assert_eq!(bad_date["kind"], "validation");
+    assert!(bad_date["errors"]["from"].is_array());
+    Ok(())
+}
+
+#[laravel::test]
+async fn clicking_a_search_result_opens_article_view_mode_without_reload(app: Application) -> laravel::Result<()> {
+    let taylor = user("Taylor", "taylor@laravel.com").await?;
+    let abigail = user("Abigail", "abigail@laravel.com").await?;
+    let photo = upload(&abigail, "cover.png", "image", 1_024).await?;
+    let public_post = article(&abigail, "這是一篇公開文章的完整內容", Permission::Public, &[photo]).await?;
+    let private_post = article(&abigail, "這是別人的私人內容", Permission::Private, &[]).await?;
+
+    let forbidden = call_linker(&taylor, "viewArticle", json!({ "article": private_post.id })).await?;
+    assert_eq!(forbidden["ok"], false);
+
+    let reply = call_linker(&taylor, "viewArticle", json!({ "article": public_post.id })).await?;
+    assert_eq!(reply["ok"], true, "{reply}");
+    assert_eq!(reply["data"]["activeArticle"], public_post.id);
+    assert_eq!(reply["pipeline"][0]["fn"], "render.fragment");
+    assert_eq!(reply["pipeline"][0]["args"]["target"], format!("#{CLUSTER_TARGET}"));
+    assert_eq!(reply["pipeline"][0]["args"]["name"], ARTICLE_PAGE_FRAGMENT);
+    assert_eq!(
+        reply["pipeline"][0]["args"]["params"]["article"],
+        public_post.id.to_string()
+    );
+    assert_eq!(reply["pipeline"][1]["fn"], "state.set");
+    assert_eq!(reply["pipeline"][1]["args"]["scope"], "filter-schema");
+    assert_eq!(reply["pipeline"][1]["args"]["key"], "filters");
+    assert_eq!(reply["pipeline"][1]["args"]["value"], false);
+
+    let mut params = BTreeMap::new();
+    params.insert("article".to_owned(), public_post.id.to_string());
+    let fragment_html = article_page(RenderInput {
+        method: RenderMethod::Components,
+        params,
+        target: Some(format!("#{CLUSTER_TARGET}")),
+        url: Some("/dashboard/home".into()),
+        user: Some(taylor.id.to_string()),
+        locale: None,
+    })
+    .await?
+    .into_string();
+
+    assert!(
+        fragment_html.contains(r#"data-active-page="article""#),
+        "{fragment_html}"
+    );
+    assert!(fragment_html.contains("文章檢視"), "{fragment_html}");
+    assert!(fragment_html.contains("這是一篇公開文章的完整內容"), "{fragment_html}");
+    assert!(fragment_html.contains("cover.png"), "{fragment_html}");
+    assert!(
+        fragment_html.contains(r#"data-render-name="dashboard.cluster_page""#),
+        "{fragment_html}"
+    );
+
+    let mut back_params = BTreeMap::new();
+    back_params.insert("page".to_owned(), "home".to_owned());
+    let back_html = cluster_page(RenderInput {
+        method: RenderMethod::Components,
+        params: back_params,
+        target: Some(format!("#{CLUSTER_TARGET}")),
+        url: Some("/dashboard/home".into()),
+        user: Some(taylor.id.to_string()),
+        locale: None,
+    })
+    .await?
+    .into_string();
+    assert!(back_html.contains(r#"data-active-page="home""#), "{back_html}");
+
+    app.get(format!("/dashboard/article?id={}", public_post.id))
+        .acting_as(&taylor)
+        .await
+        .assert_ok()
+        .assert_see("文章檢視")
+        .assert_see("這是一篇公開文章的完整內容");
     Ok(())
 }

@@ -21,6 +21,8 @@ pub fn register() {
     cg_component::runtime::render::register(clock::NAME, clock::render);
     cg_component::runtime::render::register(dashboard::FILES_FRAGMENT, dashboard::article_files);
     cg_component::runtime::render::register(dashboard::RECENT_FILES_FRAGMENT, dashboard::recent_files);
+    cg_component::runtime::render::register(dashboard::ARTICLE_PAGE_FRAGMENT, dashboard::article_page);
+    cg_component::runtime::render::register(dashboard::CLUSTER_PAGE_FRAGMENT, dashboard::cluster_page);
     cg_component::runtime::linker::register::<Counter>();
     cg_component::runtime::linker::register::<Greeter>();
     cg_component::runtime::linker::register::<Dashboard>();

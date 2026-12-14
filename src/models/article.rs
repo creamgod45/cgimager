@@ -18,6 +18,15 @@ pub enum Permission {
 impl Permission {
     pub const OPTIONS: [(&'static str, &'static str); 3] =
         [("public", "公開"), ("private", "私人"), ("limited_access", "限定公開")];
+
+    #[must_use]
+    pub const fn label(self) -> &'static str {
+        match self {
+            Self::Public => "公開",
+            Self::Private => "私人",
+            Self::LimitedAccess => "限定公開",
+        }
+    }
 }
 
 #[model]
