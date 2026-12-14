@@ -1,4 +1,5 @@
 use cg_component::file_drop::StoredFile;
+use laravel::db::Builder;
 use laravel::model::{BelongsTo, BelongsToMany, model};
 use laravel::prelude::*;
 use laravel::time::Timestamp;
@@ -37,4 +38,11 @@ pub struct Article {
 
     #[belongs_to_many(table = "article_file", related_join_key = "file_id")]
     pub files: BelongsToMany<StoredFile>,
+}
+
+impl Article {
+    /// Articles anyone may see: public and published.
+    pub fn shared(query: Builder<Self>) -> Builder<Self> {
+        query.filter(Self::permission.eq(Permission::Public) & Self::is_published.eq(true))
+    }
 }

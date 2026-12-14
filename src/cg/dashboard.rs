@@ -4,9 +4,11 @@
 use cg_component::file_drop::StoredFile;
 use cg_component::runtime::linker::{Action, Args, LinkerComponent, LinkerContext, LinkerMode, LinkerResponse};
 use cg_component::runtime::render::RenderInput;
-use cg_component::{Component, FileDrop};
+use cg_component::{Component, File, FileDrop, Image, Stack};
 use laravel::db;
 use laravel::model::create;
+use laravel::prelude::*;
+use laravel::storage;
 use laravel::validation::{Validate, ValidationError};
 use laravel::view::Html;
 use serde::{Deserialize, Serialize};
@@ -19,6 +21,9 @@ pub const SCOPE: &str = "form";
 pub const MODAL: &str = "createFileForm";
 pub const FILES_TARGET: &str = "article-files";
 pub const FILES_FRAGMENT: &str = "article_files";
+/// The files page's "最近上傳的檔案" row, loaded after the page with `data-render-auto`.
+pub const RECENT_FILES_FRAGMENT: &str = "recent_files";
+const RECENT_FILES: u64 = 8;
 
 #[derive(Default, Serialize, Deserialize)]
 pub struct Dashboard;
@@ -148,4 +153,51 @@ pub fn attachments_drop() -> FileDrop {
 /// A fresh, empty upload field, swapped in after an article is created.
 pub async fn article_files(_input: RenderInput) -> laravel::Result<Html> {
     Ok(Html::raw(attachments_drop().render().into_string()))
+}
+
+/// The signed-in user's latest uploads, newest first: images as thumbnails, other files as links.
+pub async fn recent_files(input: RenderInput) -> laravel::Result<Html> {
+    let Some(user_id) = input.user.as_deref().and_then(|id| id.parse::<i64>().ok()) else {
+        return Ok(Html::raw(String::new()));
+    };
+    let files = StoredFile::query()
+        .filter(StoredFile::user_id.eq(user_id))
+        .order_by(StoredFile::id.desc())
+        .limit(RECENT_FILES)
+        .get()
+        .await?;
+    if files.is_empty() {
+        return Ok(Html::raw(
+            r#"<p class="text-sm text-slate-500">還沒有上傳的檔案。</p>"#.to_owned(),
+        ));
+    }
+
+    let mut row = Stack::new().direction("row").gap("sm").wrap(true);
+    for file in &files {
+        let url = file_url(file).await?;
+        row = if file.r#type == "image" {
+            row.push(
+                Image::new(url, file.name())
+                    .dimensions(Some(160), Some(160))
+                    .fit("cover")
+                    .class("rounded-lg"),
+            )
+        } else {
+            row.push(
+                File::new(file.name(), url)
+                    .size_bytes(file.size.parse().unwrap_or(0))
+                    .mime_type(file.mime_type.clone())
+                    .variant("compact"),
+            )
+        };
+    }
+    Ok(row.render())
+}
+
+/// Files on the `public` disk have a direct URL; anything else gets a short-lived signed one.
+pub async fn file_url(file: &StoredFile) -> laravel::Result<String> {
+    match file.url() {
+        Some(url) => Ok(url),
+        None => storage::disk(&file.disk)?.temporary_url(&file.path, 5.minutes()).await,
+    }
 }

@@ -1,15 +1,15 @@
 use crate::cg::dashboard::{self as article_form, Dashboard};
 use crate::models::{Article, Permission, User};
-use cg_component::file_drop::StoredFile;
 use cg_component::runtime::linker::{self, Args};
+use cg_component::runtime::render::RenderMethod;
 use cg_component::runtime::{self, Allow};
 use cg_component::{
-    Button, ButtonType, Card, Cluster, Component, Image, LinkerCall, Modal, Page, Pagination, Schema, Select, Skeleton,
-    Sound, Stack, TextInput, Video,
+    Button, ButtonType, Card, Cluster, Component, Image, ItemList, LinkerCall, ListItem, Modal, Page, Pagination,
+    Schema, Select, Skeleton, Sound, Stack, TextInput, Video, escape,
 };
 use laravel::auth::Auth;
+use laravel::db::{self, Builder};
 use laravel::prelude::*;
-use laravel::storage;
 use laravel::view::{Html, View};
 use serde::Deserialize;
 
@@ -31,7 +31,7 @@ pub async fn show(user: Auth<User>, Params(params): Params<DashboardParams>) -> 
         linker_attrs.push_str(&linker::mount::<Dashboard, User>(&user, Args::new()).await?.html());
     }
 
-    let cluster = Cluster::new("社群").pages([dashboard(&user), files(&user).await?]);
+    let cluster = Cluster::new("社群").pages([dashboard().await?, files(&user).await?]);
     let active = params
         .page
         .filter(|slug| cluster.find_page(slug).is_some())
@@ -45,13 +45,27 @@ pub async fn show(user: Auth<User>, Params(params): Params<DashboardParams>) -> 
     )
 }
 
-pub fn dashboard(_user: &Auth<User>) -> Page {
-    Page::new("首頁").slug("home").url("/dashboard/home").schemas([
+pub async fn dashboard() -> laravel::Result<Page> {
+    Ok(Page::new("首頁").slug("home").url("/dashboard/home").schemas([
         Schema::entries()
             .class("p-5")
-            .push(Card::new().title("最近熱門分享"))
-            .push(Card::new().title("最近上傳分享"))
-            .push(Card::new().title("檔案最大分享")),
+            .push(
+                Card::new()
+                    .title("最近熱門分享")
+                    .body(empty("還沒有熱門統計，之後會依瀏覽次數排序。")),
+            )
+            .push(
+                Card::new()
+                    .title("最近上傳分享")
+                    .push(shares(latest_shares().await?, published_on)),
+            )
+            .push(
+                Card::new()
+                    .title("檔案最大分享")
+                    .push(shares(largest_shares().await?, |article| {
+                        largest_file(article).map_or_else(String::new, human_size)
+                    })),
+            ),
         Schema::form()
             .attribute("id", "create-article")
             .class("p-5")
@@ -66,7 +80,96 @@ pub fn dashboard(_user: &Auth<User>) -> Page {
                     .push(Button::new("建立文章").class("mt-5").opens_modal(article_form::MODAL)),
             )
             .push(article_modal()),
-    ])
+    ]))
+}
+
+const SHARES: u64 = 5;
+
+/// Shared articles with what the list shows.
+fn public_articles() -> Builder<Article> {
+    Article::query()
+        .scope(Article::shared)
+        .with((Article::user, Article::files))
+}
+
+async fn latest_shares() -> laravel::Result<Vec<Article>> {
+    public_articles()
+        .order_by(Article::published_at.desc())
+        .limit(SHARES)
+        .get()
+        .await
+}
+
+/// Public articles by the size of their largest file. `file.size` is stored as text.
+async fn largest_shares() -> laravel::Result<Vec<Article>> {
+    public_articles()
+        .has(Article::files)
+        .order_by(
+            db::raw!(
+                "(select max(cast(f.size as bigint)) from article_file af \
+                 join file f on f.id = af.file_id where af.article_id = articles.id)"
+            )
+            .desc(),
+        )
+        .limit(SHARES)
+        .get()
+        .await
+}
+
+/// One line per article: an excerpt, its author and file count, and `meta` on the right.
+fn shares(articles: Vec<Article>, meta: impl Fn(&Article) -> String) -> Html {
+    if articles.is_empty() {
+        return empty("目前還沒有公開分享。");
+    }
+    let mut list = ItemList::new().divided(true);
+    for article in &articles {
+        list = list.push(
+            ListItem::new(format!("article-{}", article.id), excerpt(&article.body))
+                .description(format!("{} · {} 個檔案", article.user.name, article.files.len()))
+                .meta(meta(article)),
+        );
+    }
+    list.render()
+}
+
+fn empty(message: &str) -> Html {
+    Html::raw(format!(r#"<p class="text-sm text-slate-500">{}</p>"#, escape(message)))
+}
+
+fn excerpt(body: &str) -> String {
+    const LIMIT: usize = 30;
+    let mut text: String = body.chars().take(LIMIT).collect();
+    if body.chars().count() > LIMIT {
+        text.push('…');
+    }
+    text
+}
+
+fn published_on(article: &Article) -> String {
+    article
+        .published_at
+        .unwrap_or(article.created_at)
+        .strftime("%Y-%m-%d")
+        .to_string()
+}
+
+fn largest_file(article: &Article) -> Option<u64> {
+    article.files.iter().filter_map(|file| file.size.parse().ok()).max()
+}
+
+fn human_size(bytes: u64) -> String {
+    const UNITS: [&str; 4] = ["B", "KB", "MB", "GB"];
+    let mut size = bytes as f64;
+    let mut unit = 0;
+    while size >= 1024.0 && unit < UNITS.len() - 1 {
+        size /= 1024.0;
+        unit += 1;
+    }
+    if unit == 0 {
+        format!("{bytes} B")
+    } else {
+        format!("{size:.1} {}", UNITS[unit])
+    }
 }
 
 /// Lives inside the form above, so `args("form")` sends its fields together with the uploaded file ids.
@@ -110,13 +213,13 @@ pub async fn files(user: &Auth<User>) -> laravel::Result<Page> {
             let mut entry = Card::new().title(article.body.clone());
             for file in article.files().get().await? {
                 entry = match file.r#type.as_str() {
-                    "image" => entry.push(Image::new(file_url(&file).await?, file.name())),
+                    "image" => entry.push(Image::new(article_form::file_url(&file).await?, file.name())),
                     "video" => entry.push(
-                        Video::new(file_url(&file).await?)
+                        Video::new(article_form::file_url(&file).await?)
                             .attribute("style", "height:300px")
                             .label(file.name()),
                     ),
-                    "audio" => entry.push(Sound::new(file_url(&file).await?).label(file.name())),
+                    "audio" => entry.push(Sound::new(article_form::file_url(&file).await?).label(file.name())),
                     _ => entry,
                 };
             }
@@ -124,46 +227,38 @@ pub async fn files(user: &Auth<User>) -> laravel::Result<Page> {
         }
     }
     let mut card = Card::new().title("我的檔案").push(articles_stack);
-    if let Some(pagination) = pagination {
+    if let Some(mut pagination) = pagination {
+        pagination = pagination.class("mt-5");
         card = card.push(pagination);
     }
 
     Ok(Page::new("檔案")
         .slug("files")
         .url("/dashboard/files")
-        .schemas([Schema::entries().push(card).push(
-            Stack::new()
-                .direction("row")
-                .gap("sm")
-                .class("bg-white p-5 rounded-xl")
-                .class("flex flex-nowrap overflow-hidden")
-                .push(
-                    Skeleton::new("載入中")
-                        .animation("pulse")
-                        .dimensions("300px", Some("300px")),
-                )
-                .push(
-                    Skeleton::new("載入中")
-                        .animation("pulse")
-                        .dimensions("300px", Some("300px")),
-                )
-                .push(
-                    Skeleton::new("載入中")
-                        .animation("pulse")
-                        .dimensions("300px", Some("300px")),
-                )
-                .push(
-                    Skeleton::new("載入中")
-                        .animation("pulse")
-                        .dimensions("300px", Some("300px")),
-                ),
-        )]))
+        .schemas([Schema::entries().push(card).push(recent_files())]))
 }
 
-/// Files on the `public` disk have a direct URL; anything else gets a short-lived signed one.
-async fn file_url(file: &StoredFile) -> laravel::Result<String> {
-    match file.url() {
-        Some(url) => Ok(url),
-        None => storage::disk(&file.disk)?.temporary_url(&file.path, 5.minutes()).await,
-    }
+/// The latest uploads, fetched after the page loads; the skeletons show until they arrive.
+fn recent_files() -> Card {
+    let placeholder = Skeleton::new("載入中")
+        .animation("pulse")
+        .dimensions("160px", Some("160px"));
+    Card::new().title("最近上傳的檔案").push(
+        Stack::new()
+            .direction("row")
+            .gap("sm")
+            .class("flex-nowrap overflow-hidden")
+            .attribute("id", "recent-files")
+            .attributes(runtime::render_auto(
+                article_form::RECENT_FILES_FRAGMENT,
+                RenderMethod::Components,
+                &[],
+            ))
+            .push([
+                placeholder.clone(),
+                placeholder.clone(),
+                placeholder.clone(),
+                placeholder,
+            ]),
+    )
 }
