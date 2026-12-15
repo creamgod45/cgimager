@@ -215,7 +215,21 @@ async fn sync_extracts_text_docx_pptx_xlsx_pdf_images_and_skips_video(app: Appli
     let video = store_file(&owner, "clip.mp4", "mp4", "video/mp4", "video", b"mp4-bytes").await?;
 
     app.job(SyncFileFulltext).await.assert_succeeded();
-    http.assert_sent_count(2);
+    let recorded = http.recorded();
+    assert_eq!(
+        recorded
+            .iter()
+            .filter(|(req, _)| req.url().ends_with("/process_file"))
+            .count(),
+        1
+    );
+    assert_eq!(
+        recorded
+            .iter()
+            .filter(|(req, _)| req.url().ends_with("/chat/completions"))
+            .count(),
+        1
+    );
 
     let txt_row = FileFulltext::query()
         .filter(FileFulltext::file_id.eq(txt.id))

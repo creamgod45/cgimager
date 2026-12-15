@@ -445,6 +445,12 @@ async fn ask_knowledge(context: &LinkerContext, args: Args) -> laravel::Result<L
         ""
     };
 
+    let model_label = if result.search_mode == "hybrid" {
+        format!("{} · Hybrid 語意", result.model)
+    } else {
+        format!("{} · 全文檢索", result.model)
+    };
+
     let repeat = Action::new(
         "dom.repeat",
         json!({
@@ -453,7 +459,7 @@ async fn ask_knowledge(context: &LinkerContext, args: Args) -> laravel::Result<L
                 "data": items,
                 "total": total,
                 "answer": result.answer,
-                "model": result.model,
+                "model": model_label,
                 "empty_message": empty_message,
             },
             "mode": "replace",
@@ -464,6 +470,7 @@ async fn ask_knowledge(context: &LinkerContext, args: Args) -> laravel::Result<L
     Ok(LinkerResponse::ok()
         .data("aiAnswer", result.answer)
         .data("aiModel", result.model)
+        .data("aiSearchMode", result.search_mode)
         .data("aiSources", total)
         .then(repeat))
 }

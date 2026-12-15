@@ -1,5 +1,5 @@
 use app::cg::Dashboard;
-use app::jobs::{IndexFileFulltext, SyncArticleFulltext};
+use app::jobs::{IndexFileFulltext, IndexKnowledgeEmbeddings, SyncArticleFulltext};
 use app::models::{Article, Permission, User};
 use cg_component::file_drop::StoredFile;
 use cg_component::runtime::linker::{Args, LinkerComponent, LinkerContext};
@@ -81,13 +81,6 @@ async fn ask_knowledge_retrieves_visible_articles_and_attachments_and_strips_thi
     })
     .await?;
 
-    app.job(SyncArticleFulltext).await.assert_succeeded();
-    app.job(IndexFileFulltext {
-        file_ids: vec![guide_file.id],
-    })
-    .await
-    .assert_succeeded();
-
     let http = client::fake()
         .with("*/health", json!({ "status": "healthy", "model_ready": true }))
         .with(
@@ -102,6 +95,13 @@ async fn ask_knowledge_retrieves_visible_articles_and_attachments_and_strips_thi
                 ]
             }),
         );
+
+    app.job(SyncArticleFulltext).await.assert_succeeded();
+    app.job(IndexFileFulltext {
+        file_ids: vec![guide_file.id],
+    })
+    .await
+    .assert_succeeded();
 
     let mut component = Dashboard;
     let context = linker_context(&alice);
@@ -153,17 +153,6 @@ async fn ask_knowledge_reports_not_ready_while_mlx_model_is_downloading(app: App
     let _disk = storage::fake("public")?;
     let alice = create_user("Alice", "alice-loading-rag@example.com").await?;
 
-    let article = create!(Article {
-        user_id: alice.id,
-        body: "Redshift 工作坊重點筆記。".to_owned(),
-        permission: Permission::Private,
-        slug: "alice-loading-redshift".to_owned(),
-        is_published: true,
-        published_at: Some(laravel::now()),
-    })
-    .await?;
-    app.job(SyncArticleFulltext).await.assert_succeeded();
-
     let http = client::fake()
         .with(
             "*/health",
@@ -178,6 +167,17 @@ async fn ask_knowledge_reports_not_ready_while_mlx_model_is_downloading(app: App
             }),
         )
         .with("*/chat/completions", json!({}));
+
+    let article = create!(Article {
+        user_id: alice.id,
+        body: "Redshift 工作坊重點筆記。".to_owned(),
+        permission: Permission::Private,
+        slug: "alice-loading-redshift".to_owned(),
+        is_published: true,
+        published_at: Some(laravel::now()),
+    })
+    .await?;
+    app.job(SyncArticleFulltext).await.assert_succeeded();
 
     let mut component = Dashboard;
     let context = linker_context(&alice);
@@ -258,6 +258,108 @@ async fn dashboard_page_renders_ai_knowledge_drawer(app: Application) -> laravel
     assert!(html.contains("AI 知識庫問答"));
     assert!(html.contains("askKnowledge"));
     assert!(html.contains(r#"data-linker-ref-meta="askKnowledge:answer""#));
+
+    Ok(())
+}
+
+fn unit_vector(dim: usize, hot_index: usize) -> Vec<f32> {
+    let mut vec = vec![0.0_f32; dim];
+    vec[hot_index] = 1.0;
+    vec
+}
+
+#[laravel::test]
+async fn ask_knowledge_hybrid_search_finds_semantic_match_without_shared_keywords(
+    app: Application,
+) -> laravel::Result<()> {
+    let _disk = storage::fake("public")?;
+    let alice = create_user("Alice", "alice-hybrid-rag@example.com").await?;
+    let bob = create_user("Bob", "bob-hybrid-rag@example.com").await?;
+
+    let alice_article = create!(Article {
+        user_id: alice.id,
+        body: "雲端資料倉儲 Redshift 查詢加速與分區設計筆記。".to_owned(),
+        permission: Permission::Private,
+        slug: "alice-hybrid-warehouse".to_owned(),
+        is_published: true,
+        published_at: Some(laravel::now()),
+    })
+    .await?;
+
+    let bob_article = create!(Article {
+        user_id: bob.id,
+        body: "Bob 私人備忘錄：完全不可外洩的秘密分區金鑰 SECRET-BOB。".to_owned(),
+        permission: Permission::Private,
+        slug: "bob-hybrid-secret".to_owned(),
+        is_published: true,
+        published_at: Some(laravel::now()),
+    })
+    .await?;
+
+    let vec_topic = unit_vector(1024, 0);
+    let http = client::fake()
+        .with(
+            "*/embeddings",
+            json!({
+                "object": "list",
+                "data": [{ "object": "embedding", "index": 0, "embedding": vec_topic }]
+            }),
+        )
+        .with("*/health", json!({ "status": "healthy", "model_ready": true }))
+        .with(
+            "*/chat/completions",
+            json!({
+                "choices": [{
+                    "message": { "content": "根據 [1]，可透過資料倉儲分區設計提升報表效能。" }
+                }]
+            }),
+        );
+
+    app.job(SyncArticleFulltext).await.assert_succeeded();
+    app.job(IndexKnowledgeEmbeddings {
+        source_type: "article".to_owned(),
+        source_id: alice_article.id,
+    })
+    .await
+    .assert_succeeded();
+    app.job(IndexKnowledgeEmbeddings {
+        source_type: "article".to_owned(),
+        source_id: bob_article.id,
+    })
+    .await
+    .assert_succeeded();
+
+    let mut component = Dashboard;
+    let context = linker_context(&alice);
+    let mut args = Args::new();
+    // Zero lexical overlap with "雲端資料倉儲 Redshift 查詢加速與分區設計筆記" — must match semantically via vectors.
+    args.insert("question".to_owned(), json!("如何改善大型報表慢速問題？"));
+
+    let response = component.call(&context, "askKnowledge", args).await?;
+    let body = response.to_json();
+
+    assert_eq!(body.get("ok"), Some(&Value::Bool(true)));
+    assert_eq!(body["data"]["aiSearchMode"], json!("hybrid"));
+    assert_eq!(body["data"]["aiSources"], json!(1));
+    assert_eq!(
+        body["pipeline"][0]["args"]["items"]["data"][0]["article_id"],
+        json!(alice_article.id)
+    );
+    assert!(
+        body["pipeline"][0]["args"]["items"]["model"]
+            .as_str()
+            .unwrap_or_default()
+            .contains("Hybrid")
+    );
+
+    let completion_req = http
+        .recorded()
+        .into_iter()
+        .find(|(req, _)| req.url().ends_with("/chat/completions"))
+        .expect("chat completions called");
+    let sent_body = String::from_utf8_lossy(completion_req.0.body());
+    assert!(sent_body.contains("Redshift"));
+    assert!(!sent_body.contains("SECRET-BOB"));
 
     Ok(())
 }

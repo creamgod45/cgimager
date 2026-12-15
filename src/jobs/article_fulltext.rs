@@ -1,7 +1,10 @@
 use laravel::db::{self, values};
 use laravel::queue::{Queueable, job};
 
+use crate::config::services::AiEmbedding;
+use crate::jobs::IndexKnowledgeEmbeddings;
 use crate::models::Article;
+use crate::services::embeddings::SOURCE_ARTICLE;
 
 pub const SEARCH_QUEUE: &str = "search";
 const SYNC_BATCH_SIZE: i64 = 100;
@@ -128,6 +131,25 @@ impl IndexArticleFulltext {
                 ],
             )
             .await?;
+
+        if laravel::config::config().section::<AiEmbedding>().enabled {
+            for article in &articles {
+                if let Err(err) = (IndexKnowledgeEmbeddings {
+                    source_type: SOURCE_ARTICLE.to_owned(),
+                    source_id: article.id,
+                })
+                .dispatch()
+                .on_queue(SEARCH_QUEUE)
+                .await
+                {
+                    tracing::warn!(
+                        article_id = article.id,
+                        error = %err,
+                        "Failed to dispatch article embedding job; scheduled sync will retry",
+                    );
+                }
+            }
+        }
 
         Ok(())
     }

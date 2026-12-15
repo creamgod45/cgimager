@@ -7,14 +7,17 @@ use laravel::time::Timestamp;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use crate::config::services::AiAssistant;
+use crate::config::services::{AiAssistant, AiEmbedding};
 use crate::models::Permission;
+use crate::services::embeddings;
 
 const MAX_ARTICLE_CONTEXT_CHARS: usize = 500;
 const MAX_ATTACHMENT_CONTEXT_CHARS: usize = 700;
 const MAX_ATTACHMENTS_PER_SOURCE: usize = 2;
 const MAX_TOTAL_CONTEXT_CHARS: usize = 3_600;
 const UI_EXCERPT_CHARS: usize = 90;
+const RRF_K: f64 = 60.0;
+const VECTOR_SIMILARITY_FLOOR: f32 = 0.28;
 
 #[derive(Debug, Clone, Serialize)]
 pub struct AttachmentContext {
@@ -41,6 +44,7 @@ pub struct KnowledgeSource {
 pub struct KnowledgeAnswer {
     pub answer: String,
     pub model: String,
+    pub search_mode: String,
     pub sources: Vec<KnowledgeSource>,
 }
 
@@ -62,6 +66,25 @@ struct AttachmentHitRow {
     filename: String,
     extractor: String,
     content: String,
+}
+
+#[derive(db::FromRow)]
+struct VectorChunkHitRow {
+    article_id: i64,
+    content: String,
+    similarity: f64,
+}
+
+#[derive(db::FromRow)]
+struct FallbackVectorChunkRow {
+    article_id: i64,
+    content: String,
+    embedding_json: Option<String>,
+}
+
+#[derive(db::FromRow)]
+struct CountRow {
+    count: i64,
 }
 
 #[derive(Deserialize)]
@@ -96,8 +119,8 @@ struct MlxLoadProgress {
     stage_percent: Option<f64>,
 }
 
-/// Answers a natural-language question using the user's visible articles and indexed attachments
-/// (`article_fulltext` + `file_fulltext`) via an OpenAI-compatible chat completions endpoint.
+/// Answers a natural-language question using Hybrid Search (PostgreSQL `jiebacfg` fulltext +
+/// `pgvector` semantic similarity fused via RRF) across visible articles and indexed attachments.
 pub async fn ask(config: &AiAssistant, user_id: i64, question: &str) -> laravel::Result<KnowledgeAnswer> {
     if !config.enabled {
         return Err(laravel::Error::msg("AI 知識庫問答服務已停用。"));
@@ -109,11 +132,13 @@ pub async fn ask(config: &AiAssistant, user_id: i64, question: &str) -> laravel:
     }
 
     let limit = config.max_sources.clamp(1, 12);
-    let sources = retrieve_sources(user_id, question, limit).await?;
+    let embedding_config = laravel::config::config().section::<AiEmbedding>().clone();
+    let (sources, search_mode) = retrieve_sources_hybrid(user_id, question, limit, &embedding_config).await?;
     if sources.is_empty() {
         return Ok(KnowledgeAnswer {
             answer: "知識庫中找不到與這個問題相關的文章或附件，請試著換個關鍵字或確認檔案已完成索引。".to_owned(),
             model: config.model.clone(),
+            search_mode,
             sources,
         });
     }
@@ -122,6 +147,7 @@ pub async fn ask(config: &AiAssistant, user_id: i64, question: &str) -> laravel:
         return Ok(KnowledgeAnswer {
             answer: not_ready_message,
             model: config.model.clone(),
+            search_mode,
             sources,
         });
     }
@@ -183,29 +209,100 @@ pub async fn ask(config: &AiAssistant, user_id: i64, question: &str) -> laravel:
     Ok(KnowledgeAnswer {
         answer,
         model: config.model.clone(),
+        search_mode,
         sources,
     })
 }
 
-/// Retrieves visible articles (and their indexed attachment excerpts) relevant to `question`.
-pub async fn retrieve_sources(user_id: i64, question: &str, limit: u64) -> laravel::Result<Vec<KnowledgeSource>> {
+/// Retrieves visible articles using Hybrid Search (fulltext + vector RRF) when embeddings are
+/// available, gracefully falling back to fulltext-only otherwise.
+pub async fn retrieve_sources_hybrid(
+    user_id: i64,
+    question: &str,
+    limit: u64,
+    embedding_config: &AiEmbedding,
+) -> laravel::Result<(Vec<KnowledgeSource>, String)> {
     let question = question.trim();
     if question.is_empty() {
-        return Ok(Vec::new());
+        return Ok((Vec::new(), "fulltext".to_owned()));
     }
 
     let terms = extract_query_terms(question);
     let driver = db::default_connection()?.driver();
-    let hits = match driver {
-        Driver::Postgres => query_postgres_hits(user_id, question, &terms, limit).await?,
-        _ => query_fallback_hits(user_id, question, &terms, limit).await?,
+    let candidate_limit = (limit * 2).max(10);
+
+    let ft_hits = match driver {
+        Driver::Postgres => query_postgres_hits(user_id, question, &terms, candidate_limit).await?,
+        _ => query_fallback_hits(user_id, question, &terms, candidate_limit).await?,
     };
 
-    if hits.is_empty() {
-        return Ok(Vec::new());
+    let (vector_hits, used_vector) =
+        query_vector_hits_if_ready(driver, user_id, question, candidate_limit, embedding_config).await;
+    let search_mode = if used_vector { "hybrid" } else { "fulltext" }.to_owned();
+
+    let mut article_map: HashMap<i64, ArticleHitRow> = HashMap::new();
+    let mut rrf_scores: HashMap<i64, f64> = HashMap::new();
+    let mut semantic_snippets: HashMap<i64, String> = HashMap::new();
+
+    for (idx, hit) in ft_hits.into_iter().enumerate() {
+        let rank = (idx + 1) as f64;
+        *rrf_scores.entry(hit.article_id).or_default() += 1.0 / (RRF_K + rank);
+        article_map.entry(hit.article_id).or_insert(hit);
     }
 
-    let article_ids: Vec<i64> = hits.iter().map(|hit| hit.article_id).collect();
+    for (idx, hit) in vector_hits.into_iter().enumerate() {
+        let rank = (idx + 1) as f64;
+        *rrf_scores.entry(hit.article_id).or_default() += 1.0 / (RRF_K + rank);
+        semantic_snippets.entry(hit.article_id).or_insert(hit.content);
+    }
+
+    if rrf_scores.is_empty() {
+        return Ok((Vec::new(), search_mode));
+    }
+
+    let mut ranked_ids: Vec<(i64, f64)> = rrf_scores.into_iter().collect();
+    ranked_ids.sort_by(|a, b| {
+        b.1.partial_cmp(&a.1)
+            .unwrap_or(std::cmp::Ordering::Equal)
+            .then_with(|| b.0.cmp(&a.0))
+    });
+    let top_ids: Vec<i64> = ranked_ids.into_iter().take(limit as usize).map(|(id, _)| id).collect();
+
+    // Hydrate any semantic-only articles that weren't returned by keyword fulltext search.
+    let missing_ids: Vec<i64> = top_ids
+        .iter()
+        .copied()
+        .filter(|id| !article_map.contains_key(id))
+        .collect();
+    if !missing_ids.is_empty() {
+        let hydrated: Vec<ArticleHitRow> = db::table("article_fulltext as f")
+            .join("users as u", col("u.id").eq(col("f.user_id")))
+            .select([
+                "f.article_id",
+                "f.content",
+                "f.permission",
+                "f.published_at",
+                "f.source_updated_at",
+                "u.name as author",
+            ])
+            .filter(col("f.article_id").is_in(missing_ids))
+            .filter(
+                col("f.user_id").eq(user_id)
+                    | (col("f.is_published").eq(true) & col("f.permission").eq(Permission::Public)),
+            )
+            .get()
+            .await?;
+        for row in hydrated {
+            article_map.insert(row.article_id, row);
+        }
+    }
+
+    let ordered_hits: Vec<ArticleHitRow> = top_ids.iter().filter_map(|id| article_map.remove(id)).collect();
+    if ordered_hits.is_empty() {
+        return Ok((Vec::new(), search_mode));
+    }
+
+    let article_ids: Vec<i64> = ordered_hits.iter().map(|hit| hit.article_id).collect();
     let attachment_rows: Vec<AttachmentHitRow> = db::table("article_file as af")
         .join("file as fi", col("fi.id").eq(col("af.file_id")))
         .join("file_fulltext as ff", col("ff.file_id").eq(col("af.file_id")))
@@ -228,8 +325,8 @@ pub async fn retrieve_sources(user_id: i64, question: &str, limit: u64) -> larav
         attachments_by_article.entry(row.article_id).or_default().push(row);
     }
 
-    let mut sources = Vec::with_capacity(hits.len());
-    for (idx, hit) in hits.into_iter().enumerate() {
+    let mut sources = Vec::with_capacity(ordered_hits.len());
+    for (idx, hit) in ordered_hits.into_iter().enumerate() {
         let mut att_rows = attachments_by_article.remove(&hit.article_id).unwrap_or_default();
         att_rows.sort_by_key(|row| std::cmp::Reverse(score_text(&row.content, &terms)));
 
@@ -257,7 +354,19 @@ pub async fn retrieve_sources(user_id: i64, question: &str, limit: u64) -> larav
             .strftime("%Y-%m-%d")
             .to_string();
 
-        let article_context = focus_excerpt(&hit.content, &terms, MAX_ARTICLE_CONTEXT_CHARS);
+        let semantic_chunk = semantic_snippets.remove(&hit.article_id);
+        let article_context = match semantic_chunk {
+            Some(chunk) if !chunk.trim().is_empty() => {
+                let base = focus_excerpt(&hit.content, &terms, MAX_ARTICLE_CONTEXT_CHARS / 2);
+                let sem = take_chars(chunk.trim(), MAX_ARTICLE_CONTEXT_CHARS);
+                if base.is_empty() || sem.contains(&base) {
+                    sem
+                } else {
+                    format!("{base}\n{sem}")
+                }
+            }
+            _ => focus_excerpt(&hit.content, &terms, MAX_ARTICLE_CONTEXT_CHARS),
+        };
         let excerpt = short_excerpt(&hit.content, &attachments, &terms);
         let attachment_summary = if attachments.is_empty() {
             String::new()
@@ -279,7 +388,150 @@ pub async fn retrieve_sources(user_id: i64, question: &str, limit: u64) -> larav
         });
     }
 
-    Ok(sources)
+    Ok((sources, search_mode))
+}
+
+async fn query_vector_hits_if_ready(
+    driver: Driver,
+    user_id: i64,
+    question: &str,
+    limit: u64,
+    embedding_config: &AiEmbedding,
+) -> (Vec<VectorChunkHitRow>, bool) {
+    if !embedding_config.enabled {
+        return (Vec::new(), false);
+    }
+
+    let model = embedding_config.model.as_str();
+    let has_chunks = db::query!("SELECT count(*) AS count FROM knowledge_chunks WHERE model = {model}")
+        .select_as::<CountRow>()
+        .await
+        .ok()
+        .and_then(|rows| rows.into_iter().next())
+        .is_some_and(|row| row.count > 0);
+    if !has_chunks {
+        return (Vec::new(), false);
+    }
+
+    let query_vec = match embeddings::embed_query(embedding_config, question).await {
+        Ok(vec) => vec,
+        Err(err) => {
+            tracing::warn!(error = %err, "Vector query embedding failed; falling back to fulltext RAG");
+            return (Vec::new(), false);
+        }
+    };
+
+    let result = match driver {
+        Driver::Postgres => query_postgres_vector_hits(user_id, &embedding_config.model, &query_vec, limit).await,
+        _ => query_fallback_vector_hits(user_id, &embedding_config.model, &query_vec, limit).await,
+    };
+
+    match result {
+        Ok(rows) => (rows, true),
+        Err(err) => {
+            tracing::warn!(error = %err, "Vector similarity query failed; falling back to fulltext RAG");
+            (Vec::new(), false)
+        }
+    }
+}
+
+async fn query_postgres_vector_hits(
+    user_id: i64,
+    model: &str,
+    query_vec: &[f32],
+    limit: u64,
+) -> laravel::Result<Vec<VectorChunkHitRow>> {
+    let vec_literal = embeddings::format_pgvector(query_vec);
+    let floor = f64::from(VECTOR_SIMILARITY_FLOOR);
+    let raw_limit = (limit * 3) as i64;
+
+    let rows: Vec<VectorChunkHitRow> = db::query!(
+        "SELECT article_id, content, similarity
+         FROM (
+             SELECT
+                 f.article_id AS article_id,
+                 kc.content AS content,
+                 (1.0 - (kc.embedding <=> {vec_literal}::vector))::double precision AS similarity
+             FROM knowledge_chunks kc
+             LEFT JOIN article_file af
+                 ON kc.source_type = 'file' AND kc.source_id = af.file_id
+             JOIN article_fulltext f
+                 ON f.article_id = CASE WHEN kc.source_type = 'article' THEN kc.source_id ELSE af.article_id END
+             WHERE kc.model = {model}
+               AND kc.embedding IS NOT NULL
+               AND (f.user_id = {user_id} OR (f.is_published = true AND f.permission = 'public'))
+         ) AS matched
+         WHERE similarity >= {floor}
+         ORDER BY similarity DESC
+         LIMIT {raw_limit}"
+    )
+    .select_as::<VectorChunkHitRow>()
+    .await?;
+
+    Ok(dedupe_vector_hits(rows, limit as usize))
+}
+
+async fn query_fallback_vector_hits(
+    user_id: i64,
+    model: &str,
+    query_vec: &[f32],
+    limit: u64,
+) -> laravel::Result<Vec<VectorChunkHitRow>> {
+    let rows: Vec<FallbackVectorChunkRow> = db::query!(
+        "SELECT
+             f.article_id AS article_id,
+             kc.content AS content,
+             kc.embedding_json AS embedding_json
+         FROM knowledge_chunks kc
+         LEFT JOIN article_file af
+             ON kc.source_type = 'file' AND kc.source_id = af.file_id
+         JOIN article_fulltext f
+             ON f.article_id = CASE WHEN kc.source_type = 'article' THEN kc.source_id ELSE af.article_id END
+         WHERE kc.model = {model}
+           AND kc.embedding_json IS NOT NULL
+           AND (f.user_id = {user_id} OR (f.is_published = 1 AND f.permission = 'public'))"
+    )
+    .select_as::<FallbackVectorChunkRow>()
+    .await?;
+
+    let mut scored: Vec<VectorChunkHitRow> = rows
+        .into_iter()
+        .filter_map(|row| {
+            let raw = row.embedding_json?;
+            let vec: Vec<f32> = serde_json::from_str(&raw).ok()?;
+            let sim = embeddings::cosine_similarity(query_vec, &vec);
+            (sim >= VECTOR_SIMILARITY_FLOOR).then_some(VectorChunkHitRow {
+                article_id: row.article_id,
+                content: row.content,
+                similarity: f64::from(sim),
+            })
+        })
+        .collect();
+
+    scored.sort_by(|a, b| {
+        b.similarity
+            .partial_cmp(&a.similarity)
+            .unwrap_or(std::cmp::Ordering::Equal)
+            .then_with(|| b.article_id.cmp(&a.article_id))
+    });
+
+    Ok(dedupe_vector_hits(scored, limit as usize))
+}
+
+fn dedupe_vector_hits(rows: Vec<VectorChunkHitRow>, limit: usize) -> Vec<VectorChunkHitRow> {
+    let mut seen = HashMap::<i64, usize>::new();
+    let mut deduped = Vec::new();
+    for row in rows {
+        if seen.contains_key(&row.article_id) {
+            continue;
+        }
+        seen.insert(row.article_id, deduped.len());
+        deduped.push(row);
+        if deduped.len() >= limit {
+            break;
+        }
+    }
+    deduped
 }
 
 async fn query_postgres_hits(

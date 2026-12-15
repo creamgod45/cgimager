@@ -65,3 +65,19 @@ pub struct AiAssistant {
     #[env("AI_ASSISTANT_MAX_SOURCES", default = 6)]
     pub max_sources: u64,
 }
+
+#[derive(Debug, Clone, Section)]
+pub struct AiEmbedding {
+    #[env("AI_EMBEDDING_ENABLED", default = true)]
+    pub enabled: bool,
+    #[env("AI_EMBEDDING_URL", default = "http://127.0.0.1:8080/v1")]
+    pub url: String,
+    #[env("AI_EMBEDDING_MODEL", default = "mlx-community/Qwen3-Embedding-0.6B-8bit")]
+    pub model: String,
+    #[env("AI_EMBEDDING_API_KEY")]
+    pub api_key: Option<String>,
+    #[env("AI_EMBEDDING_DIMENSIONS", default = 1024)]
+    pub dimensions: usize,
+    #[env("AI_EMBEDDING_TIMEOUT_SECS", default = 60)]
+    pub timeout_secs: u64,
+}

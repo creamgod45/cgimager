@@ -4,9 +4,10 @@ use laravel::db::{self, values};
 use laravel::queue::{Queueable, job};
 use laravel::storage;
 
-use crate::config::services::{MarkItDown, Ocr};
-use crate::jobs::SEARCH_QUEUE;
+use crate::config::services::{AiEmbedding, MarkItDown, Ocr};
+use crate::jobs::{IndexKnowledgeEmbeddings, SEARCH_QUEUE};
 use crate::services::document_extractor::{ExtractorKind, detect_extractor, extract_bytes};
+use crate::services::embeddings::SOURCE_FILE;
 
 const SYNC_BATCH_SIZE: i64 = 50;
 const MAX_EXTRACT_BYTES: u64 = 50 * 1024 * 1024;
@@ -157,6 +158,7 @@ impl IndexFileFulltext {
 
         let now = laravel::now().timestamp();
         let mut rows = Vec::with_capacity(files.len());
+        let mut indexed_file_ids = Vec::new();
 
         for file in &files {
             let kind = detect_extractor(&file.extension, &file.mime_type);
@@ -165,7 +167,12 @@ impl IndexFileFulltext {
                 (kind.as_str(), kind.content_format(), String::new(), "skipped", None)
             } else {
                 match read_and_extract(file, kind, &markitdown, &ocr).await {
-                    Ok((format, text)) => (kind.as_str(), format, text, "indexed", None),
+                    Ok((format, text)) => {
+                        if !text.trim().is_empty() {
+                            indexed_file_ids.push(file.id);
+                        }
+                        (kind.as_str(), format, text, "indexed", None)
+                    }
                     Err(err) => {
                         tracing::warn!(
                             file_id = file.id,
@@ -217,6 +224,25 @@ impl IndexFileFulltext {
                 ],
             )
             .await?;
+
+        if laravel::config::config().section::<AiEmbedding>().enabled {
+            for file_id in indexed_file_ids {
+                if let Err(err) = (IndexKnowledgeEmbeddings {
+                    source_type: SOURCE_FILE.to_owned(),
+                    source_id: file_id,
+                })
+                .dispatch()
+                .on_queue(SEARCH_QUEUE)
+                .await
+                {
+                    tracing::warn!(
+                        file_id = file_id,
+                        error = %err,
+                        "Failed to dispatch file embedding job; scheduled sync will retry",
+                    );
+                }
+            }
+        }
 
         Ok(())
     }
