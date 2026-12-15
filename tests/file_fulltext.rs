@@ -145,14 +145,25 @@ fn sample_xlsx() -> Vec<u8> {
 }
 
 #[laravel::test]
-async fn sync_extracts_text_docx_pptx_xlsx_pdf_and_skips_images(app: Application) -> laravel::Result<()> {
+async fn sync_extracts_text_docx_pptx_xlsx_pdf_images_and_skips_video(app: Application) -> laravel::Result<()> {
     let _disk = storage::fake("public")?;
-    let http = client::fake().with(
-        "*/process_file",
-        json!({
-            "markdown": "# 年度白皮書\n\n透過 MarkItDown 解析的 PDF 內容"
-        }),
-    );
+    let http = client::fake()
+        .with(
+            "*/process_file",
+            json!({
+                "markdown": "# 年度白皮書\n\n透過 MarkItDown 解析的 PDF 內容"
+            }),
+        )
+        .with(
+            "*/chat/completions",
+            json!({
+                "choices": [{
+                    "message": {
+                        "content": "<|ref|>title<|/ref|><|det|>[[10,10,300,60]]<|/det|>\n# 發票明細\n<|ref|>text<|/ref|><|det|>[[10,70,400,140]]<|/det|>\nDeepSeek OCR 辨識圖片文字"
+                    }
+                }]
+            }),
+        );
     let owner = user("taylor@laravel.com").await?;
 
     let txt = store_file(
@@ -201,9 +212,10 @@ async fn sync_extracts_text_docx_pptx_xlsx_pdf_and_skips_images(app: Application
     )
     .await?;
     let image = store_file(&owner, "photo.png", "png", "image/png", "image", b"png-bytes").await?;
+    let video = store_file(&owner, "clip.mp4", "mp4", "video/mp4", "video", b"mp4-bytes").await?;
 
     app.job(SyncFileFulltext).await.assert_succeeded();
-    http.assert_sent_count(1);
+    http.assert_sent_count(2);
 
     let txt_row = FileFulltext::query()
         .filter(FileFulltext::file_id.eq(txt.id))
@@ -261,9 +273,29 @@ async fn sync_extracts_text_docx_pptx_xlsx_pdf_and_skips_images(app: Application
         .filter(FileFulltext::file_id.eq(image.id))
         .first()
         .await?
-        .expect("image recorded as skipped");
-    assert_eq!(image_row.extractor, "unsupported");
-    assert_eq!(image_row.status, "skipped");
+        .expect("image indexed via ocr");
+    assert_eq!(image_row.extractor, "ocr");
+    assert_eq!(image_row.content_format, "markdown");
+    assert_eq!(image_row.status, "indexed");
+    assert!(image_row.content.contains("# 發票明細"), "{}", image_row.content);
+    assert!(
+        image_row.content.contains("DeepSeek OCR 辨識圖片文字"),
+        "{}",
+        image_row.content
+    );
+    assert!(
+        !image_row.content.contains("<|det|>"),
+        "grounding tags should be stripped: {}",
+        image_row.content
+    );
+
+    let video_row = FileFulltext::query()
+        .filter(FileFulltext::file_id.eq(video.id))
+        .first()
+        .await?
+        .expect("video recorded as skipped");
+    assert_eq!(video_row.extractor, "unsupported");
+    assert_eq!(video_row.status, "skipped");
 
     let queue = queue::fake();
     app.job(SyncFileFulltext).await.assert_succeeded();
@@ -307,6 +339,100 @@ async fn markitdown_failure_records_failed_status_without_blocking_other_files(
         .expect("healthy txt row");
     assert_eq!(txt_row.status, "indexed");
     assert_eq!(txt_row.content, "正常文字");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn ocr_failure_records_failed_status_without_blocking_other_files(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("public")?;
+    let _http = client::fake().with(
+        "*/chat/completions",
+        client::response().status(503).body("ocr server unavailable"),
+    );
+    let owner = user("taylor@laravel.com").await?;
+
+    let image = store_file(&owner, "scan.jpg", "jpg", "image/jpeg", "image", b"jpg-bytes").await?;
+    let txt = store_file(&owner, "ok.txt", "txt", "text/plain", "document", "正常文字".as_bytes()).await?;
+
+    app.job(IndexFileFulltext {
+        file_ids: vec![image.id, txt.id],
+    })
+    .await
+    .assert_succeeded();
+
+    let image_row = FileFulltext::query()
+        .filter(FileFulltext::file_id.eq(image.id))
+        .first()
+        .await?
+        .expect("failed ocr row");
+    assert_eq!(image_row.extractor, "ocr");
+    assert_eq!(image_row.status, "failed");
+    assert!(image_row.error.as_deref().is_some_and(|err| err.contains("503")));
+
+    let txt_row = FileFulltext::query()
+        .filter(FileFulltext::file_id.eq(txt.id))
+        .first()
+        .await?
+        .expect("healthy txt row");
+    assert_eq!(txt_row.status, "indexed");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn dashboard_search_matches_articles_by_ocr_image_fulltext(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("public")?;
+    let http = client::fake().with(
+        "*/chat/completions",
+        json!({
+            "choices": [{
+                "message": {
+                    "content": "# 會議白板\n\n星際通訊協定架構圖"
+                }
+            }]
+        }),
+    );
+    let owner = user("taylor@laravel.com").await?;
+
+    let image = store_file(&owner, "whiteboard.png", "png", "image/png", "image", b"png-bytes").await?;
+    let post = create!(Article {
+        user_id: owner.id,
+        body: "今天討論的截圖",
+        permission: Permission::Public,
+        slug: "whiteboard-note",
+        is_published: true,
+        published_at: Some(laravel::now()),
+    })
+    .await?;
+    post.files().attach(&[image]).await?;
+
+    app.job(SyncArticleFulltext).await.assert_succeeded();
+    app.job(SyncFileFulltext).await.assert_succeeded();
+
+    http.assert_sent(|req| {
+        req.url().ends_with("/chat/completions")
+            && req.data()["messages"][0]["content"][0]["image_url"]["url"]
+                .as_str()
+                .is_some_and(|url| url.starts_with("data:image/png;base64,"))
+    });
+
+    let context = LinkerContext {
+        user: owner.id.to_string(),
+        alias: Dashboard::ALIAS,
+        instance: None,
+        referer: Some("/dashboard/home".into()),
+        locale: None,
+    };
+    let Value::Object(args) = json!({ "q": "星際通訊協定", "status": "", "from": "" }) else {
+        unreachable!();
+    };
+    let args: Args = args;
+    let reply = Value::Object(Dashboard.call(&context, "searchArticles", args).await?.to_json());
+
+    assert_eq!(reply["ok"], true, "{reply}");
+    assert_eq!(reply["data"]["searchTotal"], 1, "{reply}");
+    assert_eq!(reply["pipeline"][0]["args"]["items"]["data"][0]["id"], post.id);
 
     Ok(())
 }

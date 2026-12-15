@@ -1,5 +1,5 @@
 use laravel::auth::{Authenticate, RedirectIfAuthenticated};
-use laravel::http::middleware::Throttle;
+use laravel::http::middleware::{Throttle, Timeout};
 use laravel::prelude::*;
 
 use crate::http::handlers::{auth_login, dashboard, telemetry, welcome};
@@ -24,8 +24,10 @@ pub fn routes(route: &mut Router) {
         route.get("/dashboard/{page?}", dashboard::show);
     });
 
-    // cg-component render and Linker endpoints, under the APP_KEY-derived prefix.
-    cg_component::runtime::routes::<User>(route);
+    // cg-component render and Linker endpoints (longer timeout for local AI RAG & large uploads).
+    route.middleware(Timeout::after(3.minutes())).group(|route| {
+        cg_component::runtime::routes::<User>(route);
+    });
 
     route.fallback(async || laravel::abort(404));
 }

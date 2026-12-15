@@ -4,7 +4,7 @@ use laravel::db::{self, values};
 use laravel::queue::{Queueable, job};
 use laravel::storage;
 
-use crate::config::services::MarkItDown;
+use crate::config::services::{MarkItDown, Ocr};
 use crate::jobs::SEARCH_QUEUE;
 use crate::services::document_extractor::{ExtractorKind, detect_extractor, extract_bytes};
 
@@ -28,49 +28,86 @@ pub struct SyncFileFulltext;
 )]
 impl SyncFileFulltext {
     pub async fn handle(self) -> laravel::Result<()> {
-        sync_stale_files(false, false).await
+        sync_stale_files(false, false, false).await
     }
 }
 
 /// Scans unindexed or updated files and processes them either inline (`inline = true`) or by
 /// dispatching batched `IndexFileFulltext` jobs onto the `search` queue.
-pub async fn sync_stale_files(inline: bool, retry_failed: bool) -> laravel::Result<()> {
+pub async fn sync_stale_files(inline: bool, retry_failed: bool, retry_skipped: bool) -> laravel::Result<()> {
     prune_orphaned_file_fulltext().await?;
 
     let mut last_id: i64 = 0;
 
     loop {
-        let rows: Vec<FileIdRow> = if retry_failed {
-            db::query!(
-                "SELECT f.id
-                 FROM file f
-                 LEFT JOIN file_fulltext ff ON ff.file_id = f.id
-                 WHERE f.id > {last_id}
-                   AND (
-                       ff.file_id IS NULL
-                       OR ff.status = 'failed'
-                       OR (f.updated_at IS NOT NULL AND (ff.source_updated_at IS NULL OR f.updated_at > ff.source_updated_at))
-                   )
-                 ORDER BY f.id ASC
-                 LIMIT {SYNC_BATCH_SIZE}"
-            )
-            .select_as::<FileIdRow>()
-            .await?
-        } else {
-            db::query!(
-                "SELECT f.id
-                 FROM file f
-                 LEFT JOIN file_fulltext ff ON ff.file_id = f.id
-                 WHERE f.id > {last_id}
-                   AND (
-                       ff.file_id IS NULL
-                       OR (f.updated_at IS NOT NULL AND (ff.source_updated_at IS NULL OR f.updated_at > ff.source_updated_at))
-                   )
-                 ORDER BY f.id ASC
-                 LIMIT {SYNC_BATCH_SIZE}"
-            )
-            .select_as::<FileIdRow>()
-            .await?
+        let rows: Vec<FileIdRow> = match (retry_failed, retry_skipped) {
+            (true, true) => {
+                db::query!(
+                    "SELECT f.id
+                     FROM file f
+                     LEFT JOIN file_fulltext ff ON ff.file_id = f.id
+                     WHERE f.id > {last_id}
+                       AND (
+                           ff.file_id IS NULL
+                           OR ff.status IN ('failed', 'skipped')
+                           OR (f.updated_at IS NOT NULL AND (ff.source_updated_at IS NULL OR f.updated_at > ff.source_updated_at))
+                       )
+                     ORDER BY f.id ASC
+                     LIMIT {SYNC_BATCH_SIZE}"
+                )
+                .select_as::<FileIdRow>()
+                .await?
+            }
+            (true, false) => {
+                db::query!(
+                    "SELECT f.id
+                     FROM file f
+                     LEFT JOIN file_fulltext ff ON ff.file_id = f.id
+                     WHERE f.id > {last_id}
+                       AND (
+                           ff.file_id IS NULL
+                           OR ff.status = 'failed'
+                           OR (f.updated_at IS NOT NULL AND (ff.source_updated_at IS NULL OR f.updated_at > ff.source_updated_at))
+                       )
+                     ORDER BY f.id ASC
+                     LIMIT {SYNC_BATCH_SIZE}"
+                )
+                .select_as::<FileIdRow>()
+                .await?
+            }
+            (false, true) => {
+                db::query!(
+                    "SELECT f.id
+                     FROM file f
+                     LEFT JOIN file_fulltext ff ON ff.file_id = f.id
+                     WHERE f.id > {last_id}
+                       AND (
+                           ff.file_id IS NULL
+                           OR ff.status = 'skipped'
+                           OR (f.updated_at IS NOT NULL AND (ff.source_updated_at IS NULL OR f.updated_at > ff.source_updated_at))
+                       )
+                     ORDER BY f.id ASC
+                     LIMIT {SYNC_BATCH_SIZE}"
+                )
+                .select_as::<FileIdRow>()
+                .await?
+            }
+            (false, false) => {
+                db::query!(
+                    "SELECT f.id
+                     FROM file f
+                     LEFT JOIN file_fulltext ff ON ff.file_id = f.id
+                     WHERE f.id > {last_id}
+                       AND (
+                           ff.file_id IS NULL
+                           OR (f.updated_at IS NOT NULL AND (ff.source_updated_at IS NULL OR f.updated_at > ff.source_updated_at))
+                       )
+                     ORDER BY f.id ASC
+                     LIMIT {SYNC_BATCH_SIZE}"
+                )
+                .select_as::<FileIdRow>()
+                .await?
+            }
         };
 
         if rows.is_empty() {
@@ -104,7 +141,7 @@ pub struct IndexFileFulltext {
     timeout = 5.minutes(),
 )]
 impl IndexFileFulltext {
-    pub async fn handle(self, markitdown: Section<MarkItDown>) -> laravel::Result<()> {
+    pub async fn handle(self, markitdown: Section<MarkItDown>, ocr: Section<Ocr>) -> laravel::Result<()> {
         if self.file_ids.is_empty() {
             return Ok(());
         }
@@ -123,10 +160,11 @@ impl IndexFileFulltext {
 
         for file in &files {
             let kind = detect_extractor(&file.extension, &file.mime_type);
-            let (extractor, content_format, content, status, error) = if kind == ExtractorKind::Unsupported {
-                (kind.as_str(), "text", String::new(), "skipped", None)
+            let skipped = kind == ExtractorKind::Unsupported || (kind == ExtractorKind::Ocr && !ocr.enabled);
+            let (extractor, content_format, content, status, error) = if skipped {
+                (kind.as_str(), kind.content_format(), String::new(), "skipped", None)
             } else {
-                match read_and_extract(file, kind, &markitdown).await {
+                match read_and_extract(file, kind, &markitdown, &ocr).await {
                     Ok((format, text)) => (kind.as_str(), format, text, "indexed", None),
                     Err(err) => {
                         tracing::warn!(
@@ -188,11 +226,12 @@ async fn read_and_extract(
     file: &StoredFile,
     kind: ExtractorKind,
     markitdown: &MarkItDown,
+    ocr: &Ocr,
 ) -> laravel::Result<(&'static str, String)> {
     let bytes = storage::disk(&file.disk)?
         .get_with_limit(&file.path, MAX_EXTRACT_BYTES)
         .await?;
-    let extracted = extract_bytes(kind, bytes.to_vec(), file.name(), &file.mime_type, markitdown).await?;
+    let extracted = extract_bytes(kind, bytes.to_vec(), file.name(), &file.mime_type, markitdown, ocr).await?;
     Ok((extracted.content_format, extracted.content))
 }
 

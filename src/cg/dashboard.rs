@@ -2,7 +2,9 @@
 //! here, and the upload card it clears afterwards is the `article_files` render fragment.
 
 use cg_component::file_drop::StoredFile;
-use cg_component::runtime::linker::{Action, Args, LinkerComponent, LinkerContext, LinkerMode, LinkerResponse};
+use cg_component::runtime::linker::{
+    Action, Args, FailureKind, LinkerComponent, LinkerContext, LinkerMode, LinkerResponse,
+};
 use cg_component::runtime::render::RenderInput;
 use cg_component::{Component, File, FileDrop, Stack};
 use laravel::db::{self, Driver, col};
@@ -15,8 +17,10 @@ use laravel::view::Html;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
+use crate::config::services::AiAssistant;
 use crate::jobs::{IndexArticleFulltext, IndexFileFulltext, SEARCH_QUEUE};
 use crate::models::{Article, Permission, User};
+use crate::services::knowledge_rag;
 
 /// The render object the dashboard section declares; client state lives under it.
 pub const SCOPE: &str = "form";
@@ -29,6 +33,8 @@ pub const RECENT_FILES_FRAGMENT: &str = "recent_files";
 pub const FILTER_SCOPE: &str = "filter-schema";
 pub const FILTER_DRAWER: &str = "filters";
 pub const SEARCH_REF: &str = "searchArticles";
+pub const AI_DRAWER: &str = "aiAssistant";
+pub const AI_REF: &str = "askKnowledge";
 /// The dashboard cluster container updated dynamically via `renderBlade` without refreshing the page.
 pub const CLUSTER_TARGET: &str = "dashboard-cluster";
 pub const ARTICLE_PAGE_FRAGMENT: &str = "dashboard.article_page";
@@ -63,7 +69,13 @@ struct NewArticle {
 impl LinkerComponent for Dashboard {
     const ALIAS: &'static str = "dashboard";
     const MODE: LinkerMode = LinkerMode::Stateless;
-    const METHODS: &'static [&'static str] = &["store", "deleteArticle", "searchArticles", "viewArticle"];
+    const METHODS: &'static [&'static str] = &[
+        "store",
+        "deleteArticle",
+        "searchArticles",
+        "viewArticle",
+        "askKnowledge",
+    ];
     const ALLOWS_REFERER_URLS: &'static [&'static str] = &["/dashboard", "/dashboard/*"];
 
     async fn call(&mut self, context: &LinkerContext, method: &str, args: Args) -> laravel::Result<LinkerResponse> {
@@ -72,6 +84,7 @@ impl LinkerComponent for Dashboard {
             "deleteArticle" => delete_article(context, args).await,
             "searchArticles" => search_articles(context, args).await,
             "viewArticle" => view_article(context, args).await,
+            "askKnowledge" => ask_knowledge(context, args).await,
             _ => unreachable!("METHODS lists every exposed method"),
         }
     }
@@ -381,7 +394,78 @@ async fn view_article(context: &LinkerContext, args: Args) -> laravel::Result<Li
             ARTICLE_PAGE_FRAGMENT,
             json!({ "article": article.id.to_string() }),
         ))
-        .then(Action::state_set(FILTER_SCOPE, FILTER_DRAWER, false)))
+        .then(Action::state_set(FILTER_SCOPE, FILTER_DRAWER, false))
+        .then(Action::state_set(FILTER_SCOPE, AI_DRAWER, false)))
+}
+
+async fn ask_knowledge(context: &LinkerContext, args: Args) -> laravel::Result<LinkerResponse> {
+    let user_id: i64 = context
+        .user
+        .parse()
+        .map_err(|_| laravel::Error::msg("Linker 使用者 id 不是整數"))?;
+
+    let question = args.get("question").and_then(Value::as_str).unwrap_or_default().trim();
+    if question.is_empty() {
+        return Ok(LinkerResponse::validation([("question", "請輸入想查詢的問題。")]));
+    }
+    if question.chars().count() > 500 {
+        return Ok(LinkerResponse::validation([("question", "問題最多 500 個字。")]));
+    }
+
+    let config = laravel::config::config().section::<AiAssistant>().clone();
+    let result = match knowledge_rag::ask(&config, user_id, question).await {
+        Ok(result) => result,
+        Err(error) => {
+            let message = error.to_string();
+            return Ok(LinkerResponse::fail(FailureKind::Service)
+                .message(&message)
+                .catch(Action::toast("error", &message)));
+        }
+    };
+
+    let items: Vec<Value> = result
+        .sources
+        .iter()
+        .map(|source| {
+            json!({
+                "index": source.index,
+                "article_id": source.article_id,
+                "excerpt": source.excerpt,
+                "author": source.author,
+                "permission_label": source.permission_label,
+                "published_on": source.published_on,
+                "attachment_summary": source.attachment_summary,
+            })
+        })
+        .collect();
+    let total = items.len();
+    let empty_message = if total == 0 {
+        "找不到相關的知識庫來源。"
+    } else {
+        ""
+    };
+
+    let repeat = Action::new(
+        "dom.repeat",
+        json!({
+            "ref": AI_REF,
+            "items": {
+                "data": items,
+                "total": total,
+                "answer": result.answer,
+                "model": result.model,
+                "empty_message": empty_message,
+            },
+            "mode": "replace",
+        }),
+    )
+    .map_err(laravel::Error::msg)?;
+
+    Ok(LinkerResponse::ok()
+        .data("aiAnswer", result.answer)
+        .data("aiModel", result.model)
+        .data("aiSources", total)
+        .then(repeat))
 }
 
 /// Loads an article the signed-in user may view: either their own or a public published article.

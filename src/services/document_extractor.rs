@@ -5,9 +5,9 @@ use quick_xml::Reader as XmlReader;
 use quick_xml::events::Event;
 use zip::ZipArchive;
 
-use crate::config::services::MarkItDown;
+use crate::config::services::{MarkItDown, Ocr};
 use crate::jobs::extract_searchable_text;
-use crate::services::markitdown;
+use crate::services::{markitdown, ocr};
 
 /// PostgreSQL `tsvector` caps out at ~1 MiB; keep extracted text safely under that limit.
 const MAX_CONTENT_BYTES: usize = 400_000;
@@ -20,6 +20,7 @@ pub enum ExtractorKind {
     Docx,
     Pptx,
     MarkItDown,
+    Ocr,
     Unsupported,
 }
 
@@ -33,6 +34,7 @@ impl ExtractorKind {
             Self::Docx => "docx",
             Self::Pptx => "pptx",
             Self::MarkItDown => "markitdown",
+            Self::Ocr => "ocr",
             Self::Unsupported => "unsupported",
         }
     }
@@ -40,7 +42,7 @@ impl ExtractorKind {
     #[must_use]
     pub const fn content_format(self) -> &'static str {
         match self {
-            Self::MarkItDown => "markdown",
+            Self::MarkItDown | Self::Ocr => "markdown",
             _ => "text",
         }
     }
@@ -60,6 +62,7 @@ pub fn detect_extractor(extension: &str, mime_type: &str) -> ExtractorKind {
 
     match ext.as_str() {
         "pdf" => ExtractorKind::MarkItDown,
+        "png" | "jpg" | "jpeg" | "webp" | "gif" | "bmp" | "tif" | "tiff" | "avif" | "heic" => ExtractorKind::Ocr,
         "docx" => ExtractorKind::Docx,
         "pptx" => ExtractorKind::Pptx,
         "xlsx" | "xls" | "xlsm" | "xlsb" | "ods" => ExtractorKind::Excel,
@@ -70,6 +73,8 @@ pub fn detect_extractor(extension: &str, mime_type: &str) -> ExtractorKind {
         _ => {
             if mime == "application/pdf" {
                 ExtractorKind::MarkItDown
+            } else if mime.starts_with("image/") && mime != "image/svg+xml" {
+                ExtractorKind::Ocr
             } else if mime == "application/vnd.openxmlformats-officedocument.wordprocessingml.document" {
                 ExtractorKind::Docx
             } else if mime == "application/vnd.openxmlformats-officedocument.presentationml.presentation" {
@@ -100,6 +105,7 @@ pub async fn extract_bytes(
     filename: &str,
     mime_type: &str,
     markitdown_config: &MarkItDown,
+    ocr_config: &Ocr,
 ) -> laravel::Result<ExtractedDocument> {
     let raw = match kind {
         ExtractorKind::MarkItDown => {
@@ -110,6 +116,10 @@ pub async fn extract_bytes(
             };
             markitdown::convert_to_markdown(markitdown_config, bytes, filename, mime).await?
         }
+        ExtractorKind::Ocr => {
+            let mime = if mime_type.is_empty() { "image/png" } else { mime_type };
+            ocr::extract_markdown(ocr_config, &bytes, mime).await?
+        }
         ExtractorKind::PlainText
         | ExtractorKind::Html
         | ExtractorKind::Excel
@@ -118,7 +128,7 @@ pub async fn extract_bytes(
         ExtractorKind::Unsupported => String::new(),
     };
 
-    let content = normalize_and_truncate(&raw, kind == ExtractorKind::MarkItDown);
+    let content = normalize_and_truncate(&raw, matches!(kind, ExtractorKind::MarkItDown | ExtractorKind::Ocr));
     Ok(ExtractedDocument {
         extractor: kind,
         content_format: kind.content_format(),
@@ -136,7 +146,7 @@ pub fn extract_local(kind: ExtractorKind, bytes: &[u8]) -> laravel::Result<Strin
         ExtractorKind::Excel => extract_excel(bytes),
         ExtractorKind::Docx => extract_docx(bytes),
         ExtractorKind::Pptx => extract_pptx(bytes),
-        ExtractorKind::MarkItDown | ExtractorKind::Unsupported => Ok(String::new()),
+        ExtractorKind::MarkItDown | ExtractorKind::Ocr | ExtractorKind::Unsupported => Ok(String::new()),
     }
 }
 
