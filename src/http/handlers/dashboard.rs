@@ -285,7 +285,12 @@ pub async fn files(user: Option<&User>) -> laravel::Result<Page> {
                             .label(file.name()),
                     ),
                     "audio" => entry.push(Sound::new(article_form::file_url(&file).await?).label(file.name())),
-                    _ => entry,
+                    _ => entry.push(
+                        File::new(file.name(), article_form::file_url(&file).await?)
+                            .size_bytes(file.size.parse().unwrap_or(0))
+                            .mime_type(file.mime_type.clone())
+                            .variant("compact"),
+                    ),
                 };
             }
             articles_stack = articles_stack.push(entry);

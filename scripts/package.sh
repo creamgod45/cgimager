@@ -12,6 +12,10 @@
 #                       (never `public/hot`: it would point pages at the Vite dev server)
 #   storage/            uploads, logs, SQLite: created if missing, never overwritten
 #   .env                kept as is; created from .env.example on the first run
+#   compose-db.yaml     PostgreSQL (pg_jieba), ClickHouse and MarkItDown, with the files
+#                       it builds and mounts: database/postgres/, database/clickhouse/,
+#                       docker/markitdown/ (mirrored); `docker compose -f compose-db.yaml`
+#                       reads the database settings from the package's .env
 #
 # --skip-build packages the current target/release and public/build without rebuilding.
 
@@ -25,7 +29,7 @@ for argument in "$@"; do
     case "$argument" in
         --skip-build) BUILD=0 ;;
         -h | --help)
-            sed -n '2,18p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+            sed -n '2,22p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
             exit 0
             ;;
         -*)
@@ -69,6 +73,11 @@ mv -f "$OUT/server.tmp" "$OUT/server"
 
 rsync -a --delete "$ROOT/resources/views/" "$OUT/resources/views/"
 rsync -a --delete --exclude 'hot' --exclude 'storage' "$ROOT/public/" "$OUT/public/"
+cp "$ROOT/compose-db.yaml" "$OUT/compose-db.yaml"
+for service in database/postgres database/clickhouse docker/markitdown; do
+    mkdir -p "$OUT/$service"
+    rsync -a --delete --exclude '.DS_Store' "$ROOT/$service/" "$OUT/$service/"
+done
 if [[ -d "$ROOT/deploy/systemd" ]]; then
     mkdir -p "$OUT/systemd"
     rsync -a --delete "$ROOT/deploy/systemd/" "$OUT/systemd/"
@@ -92,7 +101,10 @@ step "Done"
 ls -lh "$OUT/server" | awk '{print "server       " $5 "  " $6 " " $7 " " $8}'
 echo "views        $(find "$OUT/resources/views" -type f | wc -l | tr -d ' ') files"
 echo "public       $(find "$OUT/public" -type f | wc -l | tr -d ' ') files"
+echo "compose      compose-db.yaml + $(find "$OUT/database" "$OUT/docker" -type f | wc -l | tr -d ' ') files"
 echo
 echo "Start it from the package directory (relative paths in .env resolve from there):"
+echo "    cd \"$OUT\" && docker compose -f compose-db.yaml up -d --build   # databases + MarkItDown"
+echo "    cd \"$OUT\" && ./server migrate --force"
 echo "    cd \"$OUT\" && ./server serve:all            # Web + Queue Worker + Scheduler"
 echo "    cd \"$OUT\" && ./server serve                # Web only (use systemd/ units for split services)"
