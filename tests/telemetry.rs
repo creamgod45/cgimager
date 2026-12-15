@@ -57,6 +57,17 @@ fn sample_window_v1() -> serde_json::Value {
 fn sample_window_v2() -> serde_json::Value {
     let mut value = sample_window_v1();
     let obj = value.as_object_mut().expect("object");
+    obj.insert("actor_label".into(), json!("ai_playwright"));
+    obj.insert("webdriver_flag".into(), json!(1));
+    obj.insert("untrusted_event_ratio".into(), json!(0.15));
+    obj.insert("zero_move_click_ratio".into(), json!(0.75));
+    obj.insert("synthetic_input_ratio".into(), json!(0.5));
+    obj.insert("zero_pressure_click_ratio".into(), json!(1.0));
+    obj.insert("languages_count".into(), json!(2));
+    obj.insert("plugins_count".into(), json!(0));
+    obj.insert("hardware_concurrency".into(), json!(8));
+    obj.insert("max_touch_points".into(), json!(0));
+    obj.insert("pointer_fine_match".into(), json!(1));
     obj.insert("kdkd_median".into(), json!(165.5));
     obj.insert("kdkd_iqr".into(), json!(42.0));
     obj.insert("kdkd_p90".into(), json!(260.0));
@@ -149,6 +160,10 @@ async fn authenticated_biometrics_window_v2_writes_window_and_trajectories(app: 
     let window_row: serde_json::Value = serde_json::from_slice(window_req.body())?;
     assert_eq!(window_row["user_id"], user.id);
     assert_eq!(window_row["is_authenticated"], 1);
+    assert_eq!(window_row["actor_label"], "ai_playwright");
+    assert_eq!(window_row["webdriver_flag"], 1);
+    assert_eq!(window_row["zero_move_click_ratio"], 0.75);
+    assert_eq!(window_row["synthetic_input_ratio"], 0.5);
     assert_eq!(window_row["page_path"], "/dashboard/home");
     assert_eq!(window_row["kdkd_median"], 165.5);
     assert_eq!(window_row["key_overlap_ratio"], 0.25);
@@ -168,6 +183,7 @@ async fn authenticated_biometrics_window_v2_writes_window_and_trajectories(app: 
         .collect::<Result<_, _>>()?;
     assert_eq!(traj_rows.len(), 2, "short <4-point trajectory should be dropped");
     assert_eq!(traj_rows[0]["user_id"], user.id);
+    assert_eq!(traj_rows[0]["actor_label"], "ai_playwright");
     assert_eq!(traj_rows[0]["trigger_kind"], "click");
     assert_eq!(traj_rows[0]["point_count"], 5);
     assert_eq!(traj_rows[1]["trigger_kind"], "burst");
@@ -182,6 +198,7 @@ async fn authenticated_biometrics_window_v2_writes_window_and_trajectories(app: 
         .collect::<Result<_, _>>()?;
     assert_eq!(key_rows.len(), 1, "short <4-key burst should be dropped");
     assert_eq!(key_rows[0]["user_id"], user.id);
+    assert_eq!(key_rows[0]["actor_label"], "ai_playwright");
     assert_eq!(key_rows[0]["key_count"], 5);
     assert_eq!(key_rows[0]["overlap"], json!([0, 1, 0, 1, 0]));
     assert_eq!(
@@ -206,6 +223,8 @@ async fn guest_v1_payload_remains_backward_compatible(app: Application) -> larav
 
     assert!(row["user_id"].is_null());
     assert_eq!(row["is_authenticated"], 0);
+    assert_eq!(row["actor_label"], "human");
+    assert_eq!(row["webdriver_flag"], 0);
     assert_eq!(row["kdkd_median"], 0.0);
     Ok(())
 }

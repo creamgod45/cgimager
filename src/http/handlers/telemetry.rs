@@ -8,6 +8,7 @@ use crate::models::User;
 use crate::services::clickhouse::{self, BehavioralKeystrokeSequence, BehavioralTrajectory, BehavioralWindow};
 
 const ALLOWED_ACTIONS: &[&str] = &["move", "click", "focus", "type", "scroll", "paste"];
+const ALLOWED_ACTOR_LABELS: &[&str] = &["human", "ai_playwright", "ai_cdp", "ai_browser", "bot_script"];
 const ALLOWED_POINTER_TYPES: &[&str] = &["mouse", "touch", "pen", "unknown"];
 const ALLOWED_TRIGGER_KINDS: &[&str] = &["click", "drag", "burst"];
 const ALLOWED_KEY_ZONES: &[&str] = &["left", "right", "space", "enter", "backspace", "other"];
@@ -56,6 +57,9 @@ pub struct TrajectoryInput {
 #[laravel::input]
 #[validate(anyone)]
 pub struct BiometricsWindowInput {
+    #[serde(default)]
+    #[validate(max_length(32))]
+    pub actor_label: String,
     #[validate(required, max_length(64))]
     pub session_id: String,
     #[validate(required, max_length(255))]
@@ -138,6 +142,26 @@ pub struct BiometricsWindowInput {
     #[serde(default)]
     pub type_to_move_median: f32,
     #[serde(default)]
+    pub webdriver_flag: u8,
+    #[serde(default)]
+    pub untrusted_event_ratio: f32,
+    #[serde(default)]
+    pub zero_move_click_ratio: f32,
+    #[serde(default)]
+    pub synthetic_input_ratio: f32,
+    #[serde(default)]
+    pub zero_pressure_click_ratio: f32,
+    #[serde(default)]
+    pub languages_count: u8,
+    #[serde(default)]
+    pub plugins_count: u8,
+    #[serde(default)]
+    pub hardware_concurrency: u8,
+    #[serde(default)]
+    pub max_touch_points: u8,
+    #[serde(default)]
+    pub pointer_fine_match: u8,
+    #[serde(default)]
     pub trajectories: Vec<TrajectoryInput>,
     #[serde(default)]
     pub keystroke_sequences: Vec<KeystrokeSequenceInput>,
@@ -150,6 +174,7 @@ pub async fn store(
 ) -> laravel::Result<StatusCode> {
     let user_id = auth.user().await?.map(|user| user.id);
     let is_authenticated = u8::from(user_id.is_some());
+    let actor_label = sanitize_actor_label(input.actor_label);
     let recorded_at = laravel::now().format("%Y-%m-%d %H:%M:%S%.3f");
     let pointer_type = sanitize_pointer_type(input.pointer_type);
     let page_path = input.page_path.split(['?', '#']).next().unwrap_or("/").to_owned();
@@ -167,6 +192,7 @@ pub async fn store(
                 &recorded_at,
                 user_id,
                 is_authenticated,
+                &actor_label,
                 &input.session_id,
                 &page_path,
                 &pointer_type,
@@ -187,6 +213,7 @@ pub async fn store(
                 &recorded_at,
                 user_id,
                 is_authenticated,
+                &actor_label,
                 &input.session_id,
                 &page_path,
             )
@@ -197,6 +224,7 @@ pub async fn store(
         recorded_at,
         user_id,
         is_authenticated,
+        actor_label,
         session_id: input.session_id,
         page_path,
         local_hour: input.local_hour,
@@ -253,6 +281,16 @@ pub async fn store(
         action_sequence,
         action_deltas_ms,
         type_to_move_median: finite(input.type_to_move_median, 0.0, 30_000.0),
+        webdriver_flag: u8::from(input.webdriver_flag != 0),
+        untrusted_event_ratio: finite(input.untrusted_event_ratio, 0.0, 1.0),
+        zero_move_click_ratio: finite(input.zero_move_click_ratio, 0.0, 1.0),
+        synthetic_input_ratio: finite(input.synthetic_input_ratio, 0.0, 1.0),
+        zero_pressure_click_ratio: finite(input.zero_pressure_click_ratio, 0.0, 1.0),
+        languages_count: input.languages_count,
+        plugins_count: input.plugins_count,
+        hardware_concurrency: input.hardware_concurrency,
+        max_touch_points: input.max_touch_points,
+        pointer_fine_match: u8::from(input.pointer_fine_match != 0),
     };
 
     // Telemetry must never degrade page UX if ClickHouse is temporarily unreachable...
@@ -267,6 +305,15 @@ pub async fn store(
     }
 
     Ok(StatusCode::NO_CONTENT)
+}
+
+fn sanitize_actor_label(value: String) -> String {
+    let trimmed = value.trim().to_ascii_lowercase();
+    if ALLOWED_ACTOR_LABELS.contains(&trimmed.as_str()) {
+        trimmed
+    } else {
+        "human".to_owned()
+    }
 }
 
 fn sanitize_pointer_type(value: String) -> String {
@@ -298,6 +345,7 @@ fn sanitize_trajectory(
     recorded_at: &str,
     user_id: Option<i64>,
     is_authenticated: u8,
+    actor_label: &str,
     session_id: &str,
     page_path: &str,
     default_pointer_type: &str,
@@ -346,6 +394,7 @@ fn sanitize_trajectory(
         recorded_at: recorded_at.to_owned(),
         user_id,
         is_authenticated,
+        actor_label: actor_label.to_owned(),
         session_id: session_id.to_owned(),
         page_path: page_path.to_owned(),
         trigger_kind,
@@ -367,6 +416,7 @@ fn sanitize_keystroke_sequence(
     recorded_at: &str,
     user_id: Option<i64>,
     is_authenticated: u8,
+    actor_label: &str,
     session_id: &str,
     page_path: &str,
 ) -> Option<BehavioralKeystrokeSequence> {
@@ -401,6 +451,7 @@ fn sanitize_keystroke_sequence(
         recorded_at: recorded_at.to_owned(),
         user_id,
         is_authenticated,
+        actor_label: actor_label.to_owned(),
         session_id: session_id.to_owned(),
         page_path: page_path.to_owned(),
         key_count: u16::try_from(len).unwrap_or(u16::MAX),

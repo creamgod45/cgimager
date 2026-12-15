@@ -20,8 +20,51 @@ const KEYSTROKE_BURST_GAP_MS = 3_000;
 const APPROACH_WINDOW_MS = 2_500;
 const MICRO_JITTER_PX = 3;
 const SESSION_KEY = 'cg_biometrics_session_id';
+const ACTOR_LABEL_KEY = 'cg_biometrics_actor_label';
+const ALLOWED_ACTOR_LABELS = new Set(['human', 'ai_playwright', 'ai_cdp', 'ai_browser', 'bot_script']);
 const OFFLINE_QUEUE_KEY = 'cg_biometrics_pending_v1';
 const MAX_OFFLINE_QUEUE = 20;
+
+function resolveActorLabel() {
+    try {
+        const params = new URLSearchParams(window.location.search);
+        const raw = (params.get('bio_actor') || '').trim().toLowerCase();
+        if (raw && ALLOWED_ACTOR_LABELS.has(raw)) {
+            window.sessionStorage.setItem(ACTOR_LABEL_KEY, raw);
+            return raw;
+        }
+        const stored = (window.sessionStorage.getItem(ACTOR_LABEL_KEY) || '').trim().toLowerCase();
+        if (stored && ALLOWED_ACTOR_LABELS.has(stored)) {
+            return stored;
+        }
+    } catch {
+        // Ignore storage restrictions.
+    }
+    return 'human';
+}
+
+function collectEnvSignals() {
+    const nav = typeof navigator !== 'undefined' ? navigator : null;
+    const webdriverFlag = nav && nav.webdriver === true ? 1 : 0;
+    const languagesCount = nav && Array.isArray(nav.languages) ? Math.min(255, nav.languages.length) : 0;
+    const pluginsCount = nav && nav.plugins ? Math.min(255, nav.plugins.length) : 0;
+    const hardwareConcurrency = nav ? Math.min(255, Math.max(0, Math.round(Number(nav.hardwareConcurrency) || 0))) : 0;
+    const maxTouchPoints = nav ? Math.min(255, Math.max(0, Math.round(Number(nav.maxTouchPoints) || 0))) : 0;
+    const pointerFineMatch =
+        typeof window !== 'undefined' &&
+        typeof window.matchMedia === 'function' &&
+        window.matchMedia('(pointer: fine)').matches
+            ? 1
+            : 0;
+    return {
+        webdriver_flag: webdriverFlag,
+        languages_count: languagesCount,
+        plugins_count: pluginsCount,
+        hardware_concurrency: hardwareConcurrency,
+        max_touch_points: maxTouchPoints,
+        pointer_fine_match: pointerFineMatch,
+    };
+}
 
 function readOfflineQueue() {
     try {
@@ -330,6 +373,8 @@ export function bootBiometrics() {
     }
 
     const sessionId = getSessionId();
+    const actorLabel = resolveActorLabel();
+    const envSignals = collectEnvSignals();
     const pageStart = performance.now();
     let firstActionMs = null;
     let firstActionReported = false;
@@ -337,6 +382,7 @@ export function bootBiometrics() {
     const activeKeyDown = new Map();
     let lastKeyDownAt = null;
     let lastKeyUpAt = null;
+    let lastPasteAt = null;
     let currentKeyBurst = [];
     let awaitingTypeToMove = false;
     let lastActivityAt = pageStart;
@@ -397,7 +443,21 @@ export function bootBiometrics() {
             typeToMoveDeltas: [],
             trajectories: [],
             keystrokeSequences: [],
+            observedEvents: 0,
+            untrustedEvents: 0,
+            pointerDownCount: 0,
+            zeroMoveClicks: 0,
+            zeroPressureClicks: 0,
+            inputEventCount: 0,
+            syntheticInputCount: 0,
         };
+    }
+
+    function trackTrust(event) {
+        state.observedEvents += 1;
+        if (event && event.isTrusted === false) {
+            state.untrustedEvents += 1;
+        }
     }
 
     function sealKeyBurst() {
@@ -436,6 +496,7 @@ export function bootBiometrics() {
         if (event.repeat || isSensitiveTarget(event.target)) {
             return;
         }
+        trackTrust(event);
         const now = performance.now();
         markActivity(now, 'type');
 
@@ -522,9 +583,26 @@ export function bootBiometrics() {
         if (isSensitiveTarget(event.target)) {
             return;
         }
+        trackTrust(event);
         const now = performance.now();
+        lastPasteAt = now;
         markActivity(now, 'paste');
         state.pasteCount += 1;
+    }
+
+    function onInput(event) {
+        if (isSensitiveTarget(event.target)) {
+            return;
+        }
+        trackTrust(event);
+        const now = performance.now();
+        markActivity(now, 'type');
+        state.inputEventCount += 1;
+        const recentKey = lastKeyDownAt !== null && now - lastKeyDownAt <= 250;
+        const recentPaste = lastPasteAt !== null && now - lastPasteAt <= 250;
+        if (!recentKey && !recentPaste) {
+            state.syntheticInputCount += 1;
+        }
     }
 
     function onPointerMove(event) {
@@ -532,6 +610,7 @@ export function bootBiometrics() {
         if (now - lastPointerMoveAt < POINTER_THROTTLE_MS) {
             return;
         }
+        trackTrust(event);
         lastPointerMoveAt = now;
         if (event.pointerType) {
             state.pointerType = event.pointerType;
@@ -609,6 +688,7 @@ export function bootBiometrics() {
     }
 
     function onPointerDown(event) {
+        trackTrust(event);
         const now = performance.now();
         if (event.pointerType) {
             state.pointerType = event.pointerType;
@@ -617,6 +697,14 @@ export function bootBiometrics() {
         pointerDownAt = now;
         pointerHeld = true;
         dragSteps = [];
+
+        state.pointerDownCount += 1;
+        if (typeof event.pressure === 'number' && event.pressure === 0) {
+            state.zeroPressureClicks += 1;
+        }
+        if (!recentSteps.some((step) => now - step.t <= 500)) {
+            state.zeroMoveClicks += 1;
+        }
 
         if (lastPointerPoint) {
             const hesitation = now - lastPointerPoint.t;
@@ -667,7 +755,8 @@ export function bootBiometrics() {
         dragSteps = [];
     }
 
-    function onScroll() {
+    function onScroll(event) {
+        trackTrust(event);
         const now = performance.now();
         const y = window.scrollY;
         const dy = y - lastScrollY;
@@ -693,7 +782,8 @@ export function bootBiometrics() {
         lastScrollAt = now;
     }
 
-    function onFocusIn() {
+    function onFocusIn(event) {
+        trackTrust(event);
         const now = performance.now();
         markActivity(now, 'focus');
         state.focusSwitches += 1;
@@ -709,7 +799,8 @@ export function bootBiometrics() {
             state.clickCount > 0 ||
             state.pointerSamples > 0 ||
             state.scrollCount > 0 ||
-            state.focusSwitches > 0;
+            state.focusSwitches > 0 ||
+            state.inputEventCount > 0;
 
         if (!hasInteraction) {
             state = createWindowState(now);
@@ -764,6 +855,7 @@ export function bootBiometrics() {
 
         const wall = new Date();
         const payload = {
+            actor_label: actorLabel,
             session_id: sessionId,
             page_path: window.location.pathname || '/',
             local_hour: wall.getHours(),
@@ -825,6 +917,19 @@ export function bootBiometrics() {
             action_sequence: state.actions,
             action_deltas_ms: state.actionDeltasMs,
             type_to_move_median: round3(typeToMoveStats.median),
+            webdriver_flag: envSignals.webdriver_flag,
+            untrusted_event_ratio: state.observedEvents > 0 ? round3(state.untrustedEvents / state.observedEvents) : 0,
+            zero_move_click_ratio:
+                state.pointerDownCount > 0 ? round3(state.zeroMoveClicks / state.pointerDownCount) : 0,
+            synthetic_input_ratio:
+                state.inputEventCount > 0 ? round3(state.syntheticInputCount / state.inputEventCount) : 0,
+            zero_pressure_click_ratio:
+                state.pointerDownCount > 0 ? round3(state.zeroPressureClicks / state.pointerDownCount) : 0,
+            languages_count: envSignals.languages_count,
+            plugins_count: envSignals.plugins_count,
+            hardware_concurrency: envSignals.hardware_concurrency,
+            max_touch_points: envSignals.max_touch_points,
+            pointer_fine_match: envSignals.pointer_fine_match,
             trajectories: state.trajectories,
             keystroke_sequences: state.keystrokeSequences,
         };
@@ -853,6 +958,7 @@ export function bootBiometrics() {
     document.addEventListener('keydown', onKeyDown, true);
     document.addEventListener('keyup', onKeyUp, true);
     document.addEventListener('paste', onPaste, true);
+    document.addEventListener('input', onInput, true);
     document.addEventListener('pointermove', onPointerMove, { passive: true });
     document.addEventListener('pointerdown', onPointerDown, { passive: true });
     document.addEventListener('pointerup', onPointerUp, { passive: true });
