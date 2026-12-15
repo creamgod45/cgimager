@@ -141,6 +141,9 @@ async fn ask_knowledge_retrieves_visible_articles_and_attachments_and_strips_thi
         .find(|(req, _)| req.url().ends_with("/chat/completions"))
         .expect("chat completions request");
     let sent_body = String::from_utf8_lossy(completion_req.0.body());
+    let sent_json: Value = serde_json::from_str(&sent_body).expect("valid chat completions json");
+    assert_eq!(sent_json["tool_choice"], json!("none"));
+    assert!(sent_json.get("tools").is_none());
     assert!(sent_body.contains("deploy-guide.md"));
     assert!(sent_body.contains("DeepSeek-OCR-2"));
     assert!(!sent_body.contains("XYZ-9999"));
