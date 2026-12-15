@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
-# Export ClickHouse behavioral_windows into Parquet or CSV for Google Colab ML research.
+# Export ClickHouse behavioral_windows and behavioral_trajectories into Parquet or CSV
+# for Google Colab ML research.
 #
 # Usage:
-#   scripts/export-biometrics.sh [parquet|csv] [output_path]
+#   scripts/export-biometrics.sh [parquet|csv] [output_dir]
 #
 # Examples:
 #   scripts/export-biometrics.sh
-#   scripts/export-biometrics.sh csv storage/app/biometrics.csv
+#   scripts/export-biometrics.sh csv storage/app
 
 set -euo pipefail
 
@@ -26,26 +27,37 @@ case "$FORMAT_ARG" in
         ;;
 esac
 
-OUT="${2:-storage/app/biometrics.${EXT}}"
-mkdir -p "$(dirname "$OUT")"
+OUT_DIR="${2:-storage/app}"
+mkdir -p "$OUT_DIR"
 
 DB="${CLICKHOUSE_DATABASE:-biometrics}"
 USER="${CLICKHOUSE_USER:-biometrics}"
 PASS="${CLICKHOUSE_PASSWORD:-biometrics}"
 
-docker exec cgwebframework-clickhouse \
-    clickhouse-client \
-    --user "$USER" \
-    --password "$PASS" \
-    --database "$DB" \
-    --query "SELECT * FROM behavioral_windows ORDER BY recorded_at ASC FORMAT ${CH_FORMAT}" \
-    > "$OUT"
+export_table() {
+    local table="$1"
+    local filename="$2"
+    local target="${OUT_DIR}/${filename}.${EXT}"
 
-ROWS=$(docker exec cgwebframework-clickhouse \
-    clickhouse-client \
-    --user "$USER" \
-    --password "$PASS" \
-    --database "$DB" \
-    --query "SELECT count() FROM behavioral_windows")
+    docker exec cgwebframework-clickhouse \
+        clickhouse-client \
+        --user "$USER" \
+        --password "$PASS" \
+        --database "$DB" \
+        --query "SELECT * FROM ${table} ORDER BY recorded_at ASC FORMAT ${CH_FORMAT}" \
+        > "$target"
 
-echo "Exported ${ROWS} rows to ${OUT} (${CH_FORMAT})"
+    local rows
+    rows=$(docker exec cgwebframework-clickhouse \
+        clickhouse-client \
+        --user "$USER" \
+        --password "$PASS" \
+        --database "$DB" \
+        --query "SELECT count() FROM ${table}")
+
+    echo "Exported ${rows} rows from ${table} -> ${target} (${CH_FORMAT})"
+}
+
+export_table "behavioral_windows" "biometrics_windows"
+export_table "behavioral_trajectories" "biometrics_trajectories"
+export_table "behavioral_keystroke_sequences" "biometrics_keystrokes"

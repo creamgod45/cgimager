@@ -1,15 +1,212 @@
 /**
  * Behavioral biometrics feature collector (privacy-safe: aggregates timing and motion
- * statistics in the browser, never records raw keystrokes or password fields).
+ * statistics in the browser and captures relative pointer trajectories only;
+ * never records raw keystrokes, absolute UI targets, or password fields).
  */
 
 const ENDPOINT = '/telemetry/biometrics';
 const WINDOW_MS = 15_000;
-const POINTER_THROTTLE_MS = 24;
+const POINTER_THROTTLE_MS = 16;
 const IDLE_THRESHOLD_MS = 2_000;
-const MAX_SAMPLES = 400;
+const MAX_SAMPLES = 500;
 const MAX_ACTIONS = 64;
+const MAX_TRAJECTORIES = 16;
+const MIN_TRAJECTORY_POINTS = 4;
+const MAX_TRAJECTORY_POINTS = 128;
+const MAX_KEYSTROKE_SEQUENCES = 8;
+const MIN_KEYSTROKE_EVENTS = 4;
+const MAX_KEYSTROKE_EVENTS = 128;
+const KEYSTROKE_BURST_GAP_MS = 3_000;
+const APPROACH_WINDOW_MS = 2_500;
+const MICRO_JITTER_PX = 3;
 const SESSION_KEY = 'cg_biometrics_session_id';
+const OFFLINE_QUEUE_KEY = 'cg_biometrics_pending_v1';
+const MAX_OFFLINE_QUEUE = 20;
+
+function readOfflineQueue() {
+    try {
+        const raw = window.localStorage.getItem(OFFLINE_QUEUE_KEY);
+        if (!raw) {
+            return [];
+        }
+        const parsed = JSON.parse(raw);
+        return Array.isArray(parsed) ? parsed : [];
+    } catch {
+        return [];
+    }
+}
+
+function writeOfflineQueue(items) {
+    try {
+        if (items.length === 0) {
+            window.localStorage.removeItem(OFFLINE_QUEUE_KEY);
+        } else {
+            window.localStorage.setItem(OFFLINE_QUEUE_KEY, JSON.stringify(items.slice(-MAX_OFFLINE_QUEUE)));
+        }
+    } catch {
+        // Ignore quota or storage restrictions.
+    }
+}
+
+function enqueueOffline(payload) {
+    const queue = readOfflineQueue();
+    queue.push(payload);
+    writeOfflineQueue(queue);
+}
+
+async function sendPayload(payload, csrfToken, useKeepalive) {
+    const response = await fetch(ENDPOINT, {
+        method: 'POST',
+        credentials: 'same-origin',
+        keepalive: useKeepalive,
+        headers: {
+            'Content-Type': 'application/json',
+            Accept: 'application/json',
+            'X-CSRF-TOKEN': csrfToken,
+        },
+        body: JSON.stringify(payload),
+    });
+    if (!response.ok && response.status >= 500) {
+        throw new Error(`HTTP ${response.status}`);
+    }
+}
+
+async function drainOfflineQueue() {
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        return;
+    }
+    const csrfToken = getCsrfToken();
+    if (!csrfToken) {
+        return;
+    }
+    const queue = readOfflineQueue();
+    if (queue.length === 0) {
+        return;
+    }
+    writeOfflineQueue([]);
+    const remaining = [];
+    for (const item of queue) {
+        try {
+            await sendPayload(item, csrfToken, false);
+        } catch {
+            remaining.push(item);
+        }
+    }
+    if (remaining.length > 0) {
+        writeOfflineQueue(remaining);
+    }
+}
+
+const LEFT_HAND_CODES = new Set([
+    'Backquote',
+    'Digit1',
+    'Digit2',
+    'Digit3',
+    'Digit4',
+    'Digit5',
+    'Tab',
+    'KeyQ',
+    'KeyW',
+    'KeyE',
+    'KeyR',
+    'KeyT',
+    'CapsLock',
+    'KeyA',
+    'KeyS',
+    'KeyD',
+    'KeyF',
+    'KeyG',
+    'ShiftLeft',
+    'KeyZ',
+    'KeyX',
+    'KeyC',
+    'KeyV',
+    'KeyB',
+    'ControlLeft',
+    'AltLeft',
+    'MetaLeft',
+]);
+
+const RIGHT_HAND_CODES = new Set([
+    'Digit6',
+    'Digit7',
+    'Digit8',
+    'Digit9',
+    'Digit0',
+    'Minus',
+    'Equal',
+    'KeyY',
+    'KeyU',
+    'KeyI',
+    'KeyO',
+    'KeyP',
+    'BracketLeft',
+    'BracketRight',
+    'Backslash',
+    'KeyH',
+    'KeyJ',
+    'KeyK',
+    'KeyL',
+    'Semicolon',
+    'Quote',
+    'KeyN',
+    'KeyM',
+    'Comma',
+    'Period',
+    'Slash',
+    'ShiftRight',
+    'ControlRight',
+    'AltRight',
+    'MetaRight',
+]);
+
+function classifyKeyZone(code) {
+    if (code === 'Space') {
+        return 'space';
+    }
+    if (code === 'Enter' || code === 'NumpadEnter') {
+        return 'enter';
+    }
+    if (code === 'Backspace' || code === 'Delete') {
+        return 'backspace';
+    }
+    if (LEFT_HAND_CODES.has(code)) {
+        return 'left';
+    }
+    if (RIGHT_HAND_CODES.has(code)) {
+        return 'right';
+    }
+    return 'other';
+}
+
+function buildKeystrokeSequence(events) {
+    const completed = events.filter((item) => item.dwellMs !== null).slice(-MAX_KEYSTROKE_EVENTS);
+    if (completed.length < MIN_KEYSTROKE_EVENTS) {
+        return null;
+    }
+    const dwellMs = [];
+    const kdkdMs = [];
+    const overlap = [];
+    const keyZone = [];
+    let durationMs = 0;
+    for (let i = 0; i < completed.length; i += 1) {
+        const item = completed[i];
+        const kdkd = i === 0 ? 0 : Math.min(10_000, Math.max(0, Math.round(item.kdkdMs)));
+        durationMs += kdkd;
+        dwellMs.push(Math.min(5_000, Math.max(0, Math.round(item.dwellMs))));
+        kdkdMs.push(kdkd);
+        overlap.push(item.overlap ? 1 : 0);
+        keyZone.push(item.zone);
+    }
+    const lastDwell = dwellMs[dwellMs.length - 1] || 0;
+    return {
+        duration_ms: Math.min(60_000, durationMs + lastDwell),
+        dwell_ms: dwellMs,
+        kdkd_ms: kdkdMs,
+        overlap,
+        key_zone: keyZone,
+    };
+}
 
 function getSessionId() {
     try {
@@ -74,6 +271,17 @@ function summarize(values) {
     return { median, iqr, mean, std, p90 };
 }
 
+function meanOf(values) {
+    if (values.length === 0) {
+        return 0;
+    }
+    let sum = 0;
+    for (const v of values) {
+        sum += v;
+    }
+    return sum / values.length;
+}
+
 function round3(value) {
     if (!Number.isFinite(value)) {
         return 0;
@@ -87,6 +295,35 @@ function pushBounded(list, value) {
     }
 }
 
+function buildTrajectory(steps, triggerKind, pointerType) {
+    if (steps.length < MIN_TRAJECTORY_POINTS) {
+        return null;
+    }
+    const slice = steps.slice(-MAX_TRAJECTORY_POINTS);
+    const dx = [];
+    const dy = [];
+    const dtMs = [];
+    const speed = [];
+    let durationMs = 0;
+    for (const step of slice) {
+        const dt = Math.min(5_000, Math.max(1, Math.round(step.dt)));
+        durationMs += dt;
+        dx.push(round3(step.dx));
+        dy.push(round3(step.dy));
+        dtMs.push(dt);
+        speed.push(round3(step.speed));
+    }
+    return {
+        trigger_kind: triggerKind,
+        pointer_type: pointerType,
+        duration_ms: durationMs,
+        dx,
+        dy,
+        dt_ms: dtMs,
+        speed,
+    };
+}
+
 export function bootBiometrics() {
     if (typeof window === 'undefined' || typeof document === 'undefined') {
         return;
@@ -98,13 +335,21 @@ export function bootBiometrics() {
     let firstActionReported = false;
 
     const activeKeyDown = new Map();
+    let lastKeyDownAt = null;
     let lastKeyUpAt = null;
+    let currentKeyBurst = [];
+    let awaitingTypeToMove = false;
     let lastActivityAt = pageStart;
+    let lastActionTransitionAt = pageStart;
     let lastPointerMoveAt = 0;
     let lastPointerPoint = null;
     let prevVelocity = null;
+    let prevAccel = null;
     let prevAngle = null;
     let pointerDownAt = null;
+    let pointerHeld = false;
+    let recentSteps = [];
+    let dragSteps = [];
     let lastScrollAt = null;
     let lastScrollY = window.scrollY;
     let lastScrollDir = 0;
@@ -118,13 +363,23 @@ export function bootBiometrics() {
             pointerType: 'unknown',
             keyCount: 0,
             backspaceCount: 0,
+            overlapCount: 0,
             dwells: [],
             flights: [],
+            kdkds: [],
+            spaceDwells: [],
+            enterDwells: [],
+            backspaceDwells: [],
+            backspaceFlights: [],
             pasteCount: 0,
             pointerSamples: 0,
+            pointerMoveSteps: 0,
+            microJitterSteps: 0,
             pointerSpeeds: [],
             pointerAccels: [],
+            pointerJerks: [],
             pointerCurvatures: [],
+            approachDecelRatios: [],
             pathLength: 0,
             firstPoint: null,
             lastPoint: null,
@@ -138,7 +393,24 @@ export function bootBiometrics() {
             tabFocusSwitches: 0,
             idleMs: 0,
             actions: [],
+            actionDeltasMs: [],
+            typeToMoveDeltas: [],
+            trajectories: [],
+            keystrokeSequences: [],
         };
+    }
+
+    function sealKeyBurst() {
+        if (
+            currentKeyBurst.length >= MIN_KEYSTROKE_EVENTS &&
+            state.keystrokeSequences.length < MAX_KEYSTROKE_SEQUENCES
+        ) {
+            const seq = buildKeystrokeSequence(currentKeyBurst);
+            if (seq) {
+                state.keystrokeSequences.push(seq);
+            }
+        }
+        currentKeyBurst = [];
     }
 
     function markActivity(now, actionName) {
@@ -153,7 +425,10 @@ export function bootBiometrics() {
 
         const lastAction = state.actions[state.actions.length - 1];
         if (actionName && lastAction !== actionName && state.actions.length < MAX_ACTIONS) {
+            const delta = state.actions.length === 0 ? 0 : Math.max(0, Math.round(now - lastActionTransitionAt));
             state.actions.push(actionName);
+            state.actionDeltasMs.push(delta);
+            lastActionTransitionAt = now;
         }
     }
 
@@ -167,10 +442,32 @@ export function bootBiometrics() {
         if (event.key === 'Tab') {
             recentTabAt = now;
         }
-        if (event.key === 'Backspace' || event.key === 'Delete') {
+        const isBackspace = event.key === 'Backspace' || event.key === 'Delete';
+        if (isBackspace) {
             state.backspaceCount += 1;
         }
+        const hadOverlap = activeKeyDown.size > 0;
+        if (hadOverlap) {
+            state.overlapCount += 1;
+        }
         state.keyCount += 1;
+
+        let burstKdkd = 0;
+        if (lastKeyDownAt !== null) {
+            const kdkd = now - lastKeyDownAt;
+            if (kdkd > KEYSTROKE_BURST_GAP_MS) {
+                sealKeyBurst();
+            } else if (kdkd >= 0) {
+                burstKdkd = kdkd;
+            }
+            if (kdkd >= 0 && kdkd <= 10_000) {
+                pushBounded(state.kdkds, kdkd);
+                if (isBackspace) {
+                    pushBounded(state.backspaceFlights, kdkd);
+                }
+            }
+        }
+        lastKeyDownAt = now;
 
         if (lastKeyUpAt !== null) {
             const flight = now - lastKeyUpAt;
@@ -180,7 +477,18 @@ export function bootBiometrics() {
         }
         // Track down timestamp by physical code so timing works without inspecting text.
         if (event.code) {
-            activeKeyDown.set(event.code, now);
+            const entry = {
+                downAt: now,
+                kdkdMs: currentKeyBurst.length === 0 ? 0 : burstKdkd,
+                overlap: hadOverlap,
+                zone: classifyKeyZone(event.code),
+                dwellMs: null,
+            };
+            activeKeyDown.set(event.code, entry);
+            currentKeyBurst.push(entry);
+            if (currentKeyBurst.length >= MAX_KEYSTROKE_EVENTS) {
+                sealKeyBurst();
+            }
         }
     }
 
@@ -190,12 +498,22 @@ export function bootBiometrics() {
         }
         const now = performance.now();
         lastKeyUpAt = now;
+        awaitingTypeToMove = true;
 
         if (event.code && activeKeyDown.has(event.code)) {
-            const dwell = now - activeKeyDown.get(event.code);
+            const entry = activeKeyDown.get(event.code);
             activeKeyDown.delete(event.code);
+            const dwell = now - entry.downAt;
             if (dwell >= 0 && dwell <= 5_000) {
+                entry.dwellMs = dwell;
                 pushBounded(state.dwells, dwell);
+                if (event.code === 'Space') {
+                    pushBounded(state.spaceDwells, dwell);
+                } else if (event.code === 'Enter' || event.code === 'NumpadEnter') {
+                    pushBounded(state.enterDwells, dwell);
+                } else if (event.code === 'Backspace' || event.code === 'Delete') {
+                    pushBounded(state.backspaceDwells, dwell);
+                }
             }
         }
     }
@@ -220,6 +538,14 @@ export function bootBiometrics() {
         }
         markActivity(now, 'move');
 
+        if (awaitingTypeToMove && lastKeyUpAt !== null) {
+            awaitingTypeToMove = false;
+            const transitionMs = now - lastKeyUpAt;
+            if (transitionMs >= 50 && transitionMs <= 5_000) {
+                pushBounded(state.typeToMoveDeltas, transitionMs);
+            }
+        }
+
         const pt = { x: event.clientX, y: event.clientY, t: now };
         state.pointerSamples += 1;
         if (!state.firstPoint) {
@@ -235,11 +561,21 @@ export function bootBiometrics() {
                 const dist = Math.hypot(dx, dy);
                 if (dist > 0) {
                     state.pathLength += dist;
+                    state.pointerMoveSteps += 1;
+                    if (dist <= MICRO_JITTER_PX) {
+                        state.microJitterSteps += 1;
+                    }
                     const speed = dist / dt;
                     pushBounded(state.pointerSpeeds, speed);
 
+                    let accel = null;
                     if (prevVelocity !== null) {
-                        pushBounded(state.pointerAccels, Math.abs(speed - prevVelocity) / dt);
+                        accel = Math.abs(speed - prevVelocity) / dt;
+                        pushBounded(state.pointerAccels, accel);
+                        if (prevAccel !== null) {
+                            pushBounded(state.pointerJerks, Math.abs(accel - prevAccel) / dt);
+                        }
+                        prevAccel = accel;
                     }
                     prevVelocity = speed;
 
@@ -252,10 +588,21 @@ export function bootBiometrics() {
                         pushBounded(state.pointerCurvatures, diff);
                     }
                     prevAngle = angle;
+
+                    const step = { t: now, dx, dy, dt, speed };
+                    recentSteps.push(step);
+                    if (recentSteps.length > MAX_TRAJECTORY_POINTS) {
+                        recentSteps.shift();
+                    }
+                    if (pointerHeld && dragSteps.length < MAX_TRAJECTORY_POINTS) {
+                        dragSteps.push(step);
+                    }
                 }
             } else {
                 prevVelocity = null;
+                prevAccel = null;
                 prevAngle = null;
+                recentSteps = [];
             }
         }
         lastPointerPoint = pt;
@@ -268,6 +615,8 @@ export function bootBiometrics() {
         }
         markActivity(now, 'click');
         pointerDownAt = now;
+        pointerHeld = true;
+        dragSteps = [];
 
         if (lastPointerPoint) {
             const hesitation = now - lastPointerPoint.t;
@@ -275,18 +624,47 @@ export function bootBiometrics() {
                 pushBounded(state.clickHesitations, hesitation);
             }
         }
+
+        const approach = recentSteps.filter((step) => now - step.t <= APPROACH_WINDOW_MS);
+        const lateSpeeds = approach.filter((step) => now - step.t <= 300).map((step) => step.speed);
+        const earlySpeeds = approach
+            .filter((step) => now - step.t > 300 && now - step.t <= 1_000)
+            .map((step) => step.speed);
+        if (lateSpeeds.length >= 2 && earlySpeeds.length >= 2) {
+            const earlyMean = meanOf(earlySpeeds);
+            if (earlyMean > 0.01) {
+                pushBounded(state.approachDecelRatios, meanOf(lateSpeeds) / earlyMean);
+            }
+        }
+
+        if (state.trajectories.length < MAX_TRAJECTORIES) {
+            const trajectory = buildTrajectory(approach, 'click', state.pointerType);
+            if (trajectory) {
+                state.trajectories.push(trajectory);
+            }
+        }
+        recentSteps = [];
     }
 
     function onPointerUp() {
         const now = performance.now();
         state.clickCount += 1;
+        pointerHeld = false;
+        let hold = 0;
         if (pointerDownAt !== null) {
-            const hold = now - pointerDownAt;
+            hold = now - pointerDownAt;
             pointerDownAt = null;
             if (hold >= 0 && hold <= 5_000) {
                 pushBounded(state.clickHolds, hold);
             }
         }
+        if (hold >= 120 && dragSteps.length >= 6 && state.trajectories.length < MAX_TRAJECTORIES) {
+            const trajectory = buildTrajectory(dragSteps, 'drag', state.pointerType);
+            if (trajectory) {
+                state.trajectories.push(trajectory);
+            }
+        }
+        dragSteps = [];
     }
 
     function onScroll() {
@@ -345,6 +723,17 @@ export function bootBiometrics() {
             return;
         }
 
+        sealKeyBurst();
+
+        // Capture one non-click motion burst if the user moved significantly without clicking.
+        if (state.trajectories.length === 0 && recentSteps.length >= 12) {
+            const trajectory = buildTrajectory(recentSteps, 'burst', state.pointerType);
+            if (trajectory) {
+                state.trajectories.push(trajectory);
+            }
+            recentSteps = [];
+        }
+
         const windowMs = Math.max(1, Math.round(now - state.startedAt));
         const tailIdle = now - lastActivityAt;
         const totalIdleMs = state.idleMs + (tailIdle > IDLE_THRESHOLD_MS ? tailIdle : 0);
@@ -352,12 +741,20 @@ export function bootBiometrics() {
 
         const dwellStats = summarize(state.dwells);
         const flightStats = summarize(state.flights);
+        const kdkdStats = summarize(state.kdkds);
+        const spaceDwellStats = summarize(state.spaceDwells);
+        const enterDwellStats = summarize(state.enterDwells);
+        const backspaceDwellStats = summarize(state.backspaceDwells);
+        const backspaceFlightStats = summarize(state.backspaceFlights);
         const speedStats = summarize(state.pointerSpeeds);
         const accelStats = summarize(state.pointerAccels);
+        const jerkStats = summarize(state.pointerJerks);
         const curveStats = summarize(state.pointerCurvatures);
+        const decelStats = summarize(state.approachDecelRatios);
         const holdStats = summarize(state.clickHolds);
         const hesitationStats = summarize(state.clickHesitations);
         const scrollStats = summarize(state.scrollSpeeds);
+        const typeToMoveStats = summarize(state.typeToMoveDeltas);
 
         let straightness = 0;
         if (state.firstPoint && state.lastPoint && state.pathLength > 0) {
@@ -390,6 +787,14 @@ export function bootBiometrics() {
             flight_std: round3(flightStats.std),
             digraph_p90: round3(flightStats.p90),
             paste_count: Math.min(65_535, state.pasteCount),
+            kdkd_median: round3(kdkdStats.median),
+            kdkd_iqr: round3(kdkdStats.iqr),
+            kdkd_p90: round3(kdkdStats.p90),
+            key_overlap_ratio: state.keyCount > 0 ? round3(state.overlapCount / state.keyCount) : 0,
+            space_dwell_median: round3(spaceDwellStats.median),
+            enter_dwell_median: round3(enterDwellStats.median),
+            backspace_dwell_median: round3(backspaceDwellStats.median),
+            backspace_flight_median: round3(backspaceFlightStats.median),
 
             pointer_samples: Math.min(65_535, state.pointerSamples),
             pointer_speed_median: round3(speedStats.median),
@@ -399,6 +804,10 @@ export function bootBiometrics() {
             pointer_accel_std: round3(accelStats.std),
             pointer_curvature_mean: round3(curveStats.mean),
             pointer_straightness: round3(straightness),
+            pointer_jerk_mean: round3(jerkStats.mean),
+            pointer_micro_jitter_ratio:
+                state.pointerMoveSteps > 0 ? round3(state.microJitterSteps / state.pointerMoveSteps) : 0,
+            approach_decel_ratio: round3(decelStats.median),
             click_count: Math.min(65_535, state.clickCount),
             click_hold_median: round3(holdStats.median),
             click_hold_iqr: round3(holdStats.iqr),
@@ -414,6 +823,10 @@ export function bootBiometrics() {
             tab_nav_ratio: state.focusSwitches > 0 ? round3(state.tabFocusSwitches / state.focusSwitches) : 0,
             idle_ratio: round3(idleRatio),
             action_sequence: state.actions,
+            action_deltas_ms: state.actionDeltasMs,
+            type_to_move_median: round3(typeToMoveStats.median),
+            trajectories: state.trajectories,
+            keystroke_sequences: state.keystrokeSequences,
         };
 
         if (payload.first_action_ms !== null) {
@@ -422,21 +835,18 @@ export function bootBiometrics() {
 
         state = createWindowState(now);
         lastActivityAt = now;
+        lastActionTransitionAt = now;
         prevVelocity = null;
+        prevAccel = null;
         prevAngle = null;
 
-        fetch(ENDPOINT, {
-            method: 'POST',
-            credentials: 'same-origin',
-            keepalive: useKeepalive,
-            headers: {
-                'Content-Type': 'application/json',
-                Accept: 'application/json',
-                'X-CSRF-TOKEN': csrfToken,
-            },
-            body: JSON.stringify(payload),
-        }).catch(() => {
-            // Silently drop network errors so telemetry never disturbs the page.
+        if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+            enqueueOffline(payload);
+            return;
+        }
+
+        sendPayload(payload, csrfToken, useKeepalive).catch(() => {
+            enqueueOffline(payload);
         });
     }
 
@@ -448,7 +858,11 @@ export function bootBiometrics() {
     document.addEventListener('pointerup', onPointerUp, { passive: true });
     window.addEventListener('scroll', onScroll, { passive: true });
     document.addEventListener('focusin', onFocusIn, true);
+    window.addEventListener('online', () => {
+        void drainOfflineQueue();
+    });
 
+    void drainOfflineQueue();
     window.setInterval(() => flush(false), WINDOW_MS);
 
     document.addEventListener('visibilitychange', () => {

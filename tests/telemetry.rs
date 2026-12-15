@@ -3,7 +3,7 @@ use laravel::http::client;
 use laravel::model::create;
 use laravel::testing::prelude::*;
 
-fn sample_window() -> serde_json::Value {
+fn sample_window_v1() -> serde_json::Value {
     serde_json::from_str(
         r#"{
             "session_id": "sess-001",
@@ -51,13 +51,81 @@ fn sample_window() -> serde_json::Value {
             "action_sequence": ["move", "click", "focus", "type", "invalid_event", "scroll"]
         }"#,
     )
-    .expect("valid sample window JSON")
+    .expect("valid v1 sample window JSON")
+}
+
+fn sample_window_v2() -> serde_json::Value {
+    let mut value = sample_window_v1();
+    let obj = value.as_object_mut().expect("object");
+    obj.insert("kdkd_median".into(), json!(165.5));
+    obj.insert("kdkd_iqr".into(), json!(42.0));
+    obj.insert("kdkd_p90".into(), json!(260.0));
+    obj.insert("key_overlap_ratio".into(), json!(0.25));
+    obj.insert("space_dwell_median".into(), json!(96.0));
+    obj.insert("enter_dwell_median".into(), json!(112.0));
+    obj.insert("backspace_dwell_median".into(), json!(78.0));
+    obj.insert("backspace_flight_median".into(), json!(135.0));
+    obj.insert("pointer_jerk_mean".into(), json!(0.002));
+    obj.insert("pointer_micro_jitter_ratio".into(), json!(0.18));
+    obj.insert("approach_decel_ratio".into(), json!(0.64));
+    obj.insert("action_deltas_ms".into(), json!([0, 420, 180, 310, 999, 650]));
+    obj.insert("type_to_move_median".into(), json!(480.0));
+    obj.insert(
+        "trajectories".into(),
+        json!([
+            {
+                "trigger_kind": "click",
+                "pointer_type": "mouse",
+                "duration_ms": 96,
+                "dx": [12.0, 18.0, 9.0, 3.0, 1.0],
+                "dy": [4.0, 6.0, 3.0, 1.0, 0.5],
+                "dt_ms": [16, 16, 16, 24, 24],
+                "speed": [0.79, 1.18, 0.59, 0.13, 0.05]
+            },
+            {
+                "trigger_kind": "invalid_kind",
+                "pointer_type": "touch",
+                "duration_ms": 64,
+                "dx": [5.0, 4.0, 3.0, 2.0],
+                "dy": [1.0, 1.0, 1.0, 1.0],
+                "dt_ms": [16, 16, 16, 16],
+                "speed": [0.32, 0.26, 0.20, 0.14]
+            },
+            {
+                "trigger_kind": "click",
+                "pointer_type": "mouse",
+                "duration_ms": 32,
+                "dx": [1.0, 2.0],
+                "dy": [1.0, 2.0],
+                "dt_ms": [16, 16],
+                "speed": [0.1, 0.2]
+            }
+        ]),
+    );
+    obj.insert(
+        "keystroke_sequences".into(),
+        json!([
+            {
+                "duration_ms": 620,
+                "dwell_ms": [82, 95, 76, 108, 88],
+                "kdkd_ms": [0, 145, 118, 162, 107],
+                "overlap": [0, 1, 0, 2, 0],
+                "key_zone": ["left", "right", "space", "backspace", "secret_char"]
+            },
+            {
+                "duration_ms": 150,
+                "dwell_ms": [80, 90],
+                "kdkd_ms": [0, 70],
+                "overlap": [0, 0],
+                "key_zone": ["left", "right"]
+            }
+        ]),
+    );
+    value
 }
 
 #[laravel::test]
-async fn authenticated_biometrics_window_writes_user_id_and_sanitized_fields_to_clickhouse(
-    app: Application,
-) -> laravel::Result<()> {
+async fn authenticated_biometrics_window_v2_writes_window_and_trajectories(app: Application) -> laravel::Result<()> {
     let http = client::fake();
     let user = create!(User {
         name: "Taylor",
@@ -68,31 +136,67 @@ async fn authenticated_biometrics_window_writes_user_id_and_sanitized_fields_to_
 
     app.post("/telemetry/biometrics")
         .acting_as(&user)
-        .json(sample_window())
+        .json(sample_window_v2())
         .await
         .assert_no_content();
 
-    http.assert_sent_count(1);
-    let [(request, _)] = http.recorded().try_into().expect("one ClickHouse request");
-    let row: serde_json::Value = serde_json::from_slice(request.body())?;
+    http.assert_sent_count(3);
+    let [(window_req, _), (traj_req, _), (key_req, _)] = http
+        .recorded()
+        .try_into()
+        .expect("window + trajectory + keystroke sequence requests");
 
-    assert_eq!(row["user_id"], user.id);
-    assert_eq!(row["is_authenticated"], 1);
-    assert_eq!(row["page_path"], "/dashboard/home");
-    assert_eq!(row["pointer_type"], "mouse");
+    let window_row: serde_json::Value = serde_json::from_slice(window_req.body())?;
+    assert_eq!(window_row["user_id"], user.id);
+    assert_eq!(window_row["is_authenticated"], 1);
+    assert_eq!(window_row["page_path"], "/dashboard/home");
+    assert_eq!(window_row["kdkd_median"], 165.5);
+    assert_eq!(window_row["key_overlap_ratio"], 0.25);
+    assert_eq!(window_row["approach_decel_ratio"], 0.64);
+    assert_eq!(window_row["type_to_move_median"], 480.0);
     assert_eq!(
-        row["action_sequence"],
+        window_row["action_sequence"],
         json!(["move", "click", "focus", "type", "scroll"])
+    );
+    assert_eq!(window_row["action_deltas_ms"], json!([0, 420, 180, 310, 650]));
+
+    let traj_body = std::str::from_utf8(traj_req.body())?;
+    let traj_rows: Vec<serde_json::Value> = traj_body
+        .lines()
+        .filter(|line| !line.is_empty())
+        .map(serde_json::from_str)
+        .collect::<Result<_, _>>()?;
+    assert_eq!(traj_rows.len(), 2, "short <4-point trajectory should be dropped");
+    assert_eq!(traj_rows[0]["user_id"], user.id);
+    assert_eq!(traj_rows[0]["trigger_kind"], "click");
+    assert_eq!(traj_rows[0]["point_count"], 5);
+    assert_eq!(traj_rows[1]["trigger_kind"], "burst");
+    assert_eq!(traj_rows[1]["pointer_type"], "touch");
+    assert_eq!(traj_rows[1]["point_count"], 4);
+
+    let key_body = std::str::from_utf8(key_req.body())?;
+    let key_rows: Vec<serde_json::Value> = key_body
+        .lines()
+        .filter(|line| !line.is_empty())
+        .map(serde_json::from_str)
+        .collect::<Result<_, _>>()?;
+    assert_eq!(key_rows.len(), 1, "short <4-key burst should be dropped");
+    assert_eq!(key_rows[0]["user_id"], user.id);
+    assert_eq!(key_rows[0]["key_count"], 5);
+    assert_eq!(key_rows[0]["overlap"], json!([0, 1, 0, 1, 0]));
+    assert_eq!(
+        key_rows[0]["key_zone"],
+        json!(["left", "right", "space", "backspace", "other"])
     );
     Ok(())
 }
 
 #[laravel::test]
-async fn guest_biometrics_window_records_null_user_id(app: Application) -> laravel::Result<()> {
+async fn guest_v1_payload_remains_backward_compatible(app: Application) -> laravel::Result<()> {
     let http = client::fake();
 
     app.post("/telemetry/biometrics")
-        .json(sample_window())
+        .json(sample_window_v1())
         .await
         .assert_no_content();
 
@@ -102,6 +206,7 @@ async fn guest_biometrics_window_records_null_user_id(app: Application) -> larav
 
     assert!(row["user_id"].is_null());
     assert_eq!(row["is_authenticated"], 0);
+    assert_eq!(row["kdkd_median"], 0.0);
     Ok(())
 }
 
@@ -122,7 +227,7 @@ async fn clickhouse_failure_does_not_break_the_telemetry_endpoint(app: Applicati
     let http = client::fake().with("*", client::failed_connection());
 
     app.post("/telemetry/biometrics")
-        .json(sample_window())
+        .json(sample_window_v1())
         .await
         .assert_no_content();
 
