@@ -1,0 +1,31 @@
+name: cgimager-llm-cpu
+
+# CPU-only profile (Linux / Windows / Intel Mac without discrete GPU):
+# - Chat (qwen3:1.7b), 1024-dim Embedding (qwen3-embedding:0.6b), and OCR (deepseek-ocr)
+#   served through Ollama on http://127.0.0.1:11434/v1
+#
+# Start with:
+#   ./scripts/setup-llm.sh --profile cpu
+#   (or on Windows PowerShell: .\scripts\setup-llm.ps1 -Profile cpu)
+
+services:
+    ollama:
+        image: ollama/ollama:latest
+        container_name: cgimager-ollama
+        ports:
+            - '127.0.0.1:11434:11434'
+        environment:
+            OLLAMA_KEEP_ALIVE: '10m'
+            OLLAMA_NUM_PARALLEL: '1'
+        volumes:
+            - ollama_data:/root/.ollama
+        restart: unless-stopped
+        healthcheck:
+            test: ['CMD-SHELL', 'ollama list >/dev/null 2>&1']
+            interval: 15s
+            timeout: 5s
+            retries: 10
+            start_period: 15s
+
+volumes:
+    ollama_data:

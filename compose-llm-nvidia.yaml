@@ -1,0 +1,74 @@
+name: cgimager-llm-nvidia
+
+# NVIDIA CUDA profile:
+# - DeepSeek-OCR-2 via vLLM on http://127.0.0.1:8080/v1 (GPU)
+# - Chat (qwen3:4b) + 1024-dim Embedding (qwen3-embedding:0.6b) via Ollama on http://127.0.0.1:11434/v1 (GPU)
+#
+# Start with:
+#   ./scripts/setup-llm.sh --profile nvidia
+#   (or on Windows PowerShell: .\scripts\setup-llm.ps1 -Profile nvidia)
+
+services:
+    deepseek-ocr:
+        image: vllm/vllm-openai:latest
+        container_name: cgimager-deepseek-ocr
+        ipc: host
+        ports:
+            - '127.0.0.1:8080:8000'
+        environment:
+            HUGGING_FACE_HUB_TOKEN: '${HF_TOKEN:-}'
+        volumes:
+            - huggingface_cache:/root/.cache/huggingface
+        command:
+            - 'deepseek-ai/DeepSeek-OCR-2'
+            - '--trust-remote-code'
+            - '--dtype'
+            - 'bfloat16'
+            - '--gpu-memory-utilization'
+            - '0.55'
+            - '--max-model-len'
+            - '4096'
+        deploy:
+            resources:
+                reservations:
+                    devices:
+                        - driver: nvidia
+                          count: 1
+                          capabilities: [gpu]
+        restart: unless-stopped
+        healthcheck:
+            test:
+                [
+                    'CMD-SHELL',
+                    'python3 -c "import urllib.request; urllib.request.urlopen(\"http://127.0.0.1:8000/health\")"',
+                ]
+            interval: 20s
+            timeout: 10s
+            retries: 15
+            start_period: 90s
+
+    ollama:
+        image: ollama/ollama:latest
+        container_name: cgimager-ollama
+        ports:
+            - '127.0.0.1:11434:11434'
+        volumes:
+            - ollama_data:/root/.ollama
+        deploy:
+            resources:
+                reservations:
+                    devices:
+                        - driver: nvidia
+                          count: 1
+                          capabilities: [gpu]
+        restart: unless-stopped
+        healthcheck:
+            test: ['CMD-SHELL', 'ollama list >/dev/null 2>&1']
+            interval: 15s
+            timeout: 5s
+            retries: 10
+            start_period: 15s
+
+volumes:
+    huggingface_cache:
+    ollama_data:
